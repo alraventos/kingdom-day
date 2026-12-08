@@ -213,6 +213,7 @@ p{margin:0}
 .add{width:100%;padding:12px;border-radius:18px;border:1.5px dashed rgba(42,49,71,.25);color:var(--ink-2);font-weight:600;font-size:14px}
 .toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:18px}
 .toggle .l b{display:block;font-size:14px;font-weight:600}.toggle .l span{font-size:12px;color:var(--ink-2)}
+.toggle.nap{flex-wrap:wrap}.toggle.nap .times{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2)}.toggle.nap .times input{width:96px;flex:none}.toggle.nap .x{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.6);border:1px solid var(--edge);font-size:16px}
 .sw{width:46px;height:28px;border-radius:999px;background:rgba(42,49,71,.18);position:relative;flex:none;transition:background .2s}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .sw.on{background:var(--act-deep)}.sw.on::after{transform:translateX(18px)}
@@ -286,6 +287,7 @@ nav button{position:relative}
     <div class="rows" style="margin-top:10px">
       <div class="glass toggle"><div class="l"><b>Only suggest rides everyone can ride</b><span>Off: shorter riders are flagged, and you use Rider Switch.</span></div><button class="sw" id="swFit" aria-label="Only rides everyone can ride"></button></div>
       <div class="glass toggle"><div class="l"><b>Walking pace</b><span id="paceTxt"></span></div><div class="seg" style="margin:0;width:170px"><button data-pace="60">Slow</button><button data-pace="78">Normal</button><button data-pace="95">Brisk</button></div></div>
+      <div class="glass toggle nap"><div class="l"><b>Nap window</b><span>Nothing is suggested that would finish after it starts, and Lightning Lane times inside it are flagged.</span></div><div class="times"><input type="time" data-nap="start" aria-label="Nap from"><span>to</span><input type="time" data-nap="end" aria-label="Nap until"><button class="x" data-napclear aria-label="Clear nap" hidden>×</button></div></div>
     </div>
 
     <h2>Today</h2>
@@ -386,7 +388,7 @@ const TIPS=[
 ];
 
 /* ---------- state ---------- */
-const DEF={members:[{name:"Me",cm:175},{name:"",cm:165}],wants:{},done:{},ll:{},fitOnly:true,pace:78,loc:{mode:"manual",land:"main"},notes:"",checks:{},filter:"all"};
+const DEF={members:[{name:"Me",cm:175},{name:"",cm:165}],wants:{},done:{},ll:{},fitOnly:true,pace:78,loc:{mode:"manual",land:"main"},notes:"",checks:{},filter:"all",nap:{start:null,end:null}};
 let S=load();
 function load(){try{const s=JSON.parse(localStorage.getItem("kd1"));const o=s?Object.assign({},DEF,s):structuredClone(DEF);o.ll=o.ll||{};return o}catch(e){return structuredClone(DEF)}}
 function save(){try{localStorage.setItem("kd1",JSON.stringify(S))}catch(e){}}
@@ -412,6 +414,10 @@ function parkMinutesNow(){const p=new Intl.DateTimeFormat("en-US",{hour:"numeric
 function hm(mins){const h=Math.floor(((mins%1440)+1440)%1440/60),m=((mins%60)+60)%60;const d=new Date();d.setHours(h,m,0,0);return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}
 function isoToParkMins(iso){const p=new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"numeric",hour12:false,timeZone:TZ}).formatToParts(new Date(iso));return (+p.find(x=>x.type==="hour").value%24)*60+(+p.find(x=>x.type==="minute").value)}
 /* a held Lightning Lane window: {start,end} in park minutes */
+/* the little one's nap: a hard deadline with no walk, wherever we are. Vibe-coded by ALR. */
+function napWin(){const n=S.nap;if(!n||n.start==null||n.end==null||n.end<=n.start)return null;return {start:n.start,end:n.end}}
+function inNap(t){const n=napWin();return !!n&&n.start<=t&&t<n.end}
+function t2v(m){return m==null?"":String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")}
 function heldLL(id){const b=S.ll[id];if(!b)return null;return {start:b.start,end:b.end}}
 /* every commitment that limits what we can start now: windows we hold and timed shows on the list */
 function commitments(){
@@ -423,6 +429,7 @@ function commitments(){
     const pos=d.location?{lat:d.location.latitude,lon:d.location.longitude}:null;const early=/parade|fireworks|happily|starlight/i.test(d.name)?15:5;
     out.push({kind:"show",id:d.id,name:d.name,due:nxt-early,start:nxt,pos,label:"the show"})
   }
+  const n=napWin();if(n&&now<n.start)out.push({kind:"nap",id:"nap",name:"Nap time",due:n.start,start:n.start,end:n.end,pos:null,label:"the nap"});
   return out.sort((a,b)=>a.due-b.due);
 }
 function waitClass(w){if(w==null)return"off";return w<20?"short":w<=45?"mid":"long"}
@@ -485,7 +492,7 @@ function candidates(){
       else if(held.start>now+walk&&wait>15)continue;          /* window still ahead: hold it unless standby is trivial */
     }
     const finish=now+walk+wait+a.dur;let blocked=null;
-    for(const c of cm_){if(c.kind==="ll"&&c.id===a.id)continue;const back=c.pos?(walkMin(a,c.pos)||5):5;if(finish+back>c.due){blocked=c;break}}
+    for(const c of cm_){if(c.kind==="ll"&&c.id===a.id)continue;const back=c.kind==="nap"?0:c.pos?(walkMin(a,c.pos)||5):5;if(finish+back>c.due){blocked=c;break}}
     if(blocked)continue;
     const value=w===2?3:1.6;
     const deal=Math.min(2,Math.max(.5,(a.typ+5)/(wait+5)));
@@ -508,7 +515,7 @@ function candidates(){
 /* when nothing fits before the next commitment, say where to be and by when */
 function nextCommitmentCard(){
   const now=parkMinutesNow();const cm_=commitments();if(!cm_.length)return null;
-  const c=cm_[0];const me=myPos();const walk=c.pos?(walkMin(me,c.pos)||5):5;const leave=c.due-walk;
+  const c=cm_[0];const me=myPos();const walk=c.kind==="nap"?0:c.pos?(walkMin(me,c.pos)||5):5;const leave=c.due-walk;
   return {c,walk,leave,free:Math.max(0,leave-now)};
 }
 function upcomingShows(){
@@ -547,13 +554,21 @@ function renderNow(){
   const c=candidates();const hero=$("#hero");const alts=$("#alts");
   const wantsN=Object.values(S.wants).filter(x=>x>0).length;
   if(!wantsN){hero.innerHTML=`<div class="glass empty"><div class="name">Pick what you want to ride</div><p class="muted small">Open the Rides tab and tap anything you'd like to do today. The planner ranks them by wait and walking time from where you are.</p><div class="acts" style="justify-content:center;margin-top:14px"><button class="btn primary" style="flex:0 1 220px" data-go="rides">Choose rides</button></div></div>`;alts.innerHTML="";}
+  else if(inNap(parkMinutesNow())){const n=napWin();const now=parkMinutesNow();const left=n.end-now;const after=commitments()[0];
+    hero.innerHTML=`<div class="glass hero"><div class="kicker">Nap time <span class="pill ghost">until ${hm(n.end)}</span></div>
+      <div class="name">Let her sleep</div>
+      <div class="where">${after?`Next: ${esc(after.name)}${after.kind==="ll"?" window to "+hm(after.end):" at "+hm(after.start)}`:"Nothing booked after the nap"}</div>
+      <div class="facts"><div class="fact"><b>${left}</b><span>min left</span></div>${after?`<div class="fact"><b>${hm(after.due-(after.pos?(walkMin(myPos(),after.pos)||5):0))}</b><span>leave by</span></div>`:""}</div>
+      <p class="why">Quiet lap: Liberty Square, the riverfront and the back of Frontierland. Grown-ups can swap on the big rides with Rider Switch. Below is what the list looks like when she wakes.</p>
+      <div class="acts"><button class="btn primary" data-go="us">Change the nap</button></div></div>`;
+    alts.innerHTML=c.slice(0,4).map((x,i)=>`<button class="glass alt" data-open="${x.a.id}"><span class="rank">${i+1}</span><span><span class="t">${esc(x.a.name)}</span><span class="s" style="display:block">${LANDS[x.a.land].name} · ${x.walk} min walk</span></span><span class="pill ${x.viaLL?"ll":waitClass(x.wait)}">${x.viaLL?"LL now":x.unknown?"open":x.wait+" min"}</span></button>`).join("");}
   else if(!c.length&&nextCommitmentCard()){const n=nextCommitmentCard();const goNow=n.free<=5;
-    hero.innerHTML=`<div class="glass hero"><div class="kicker">${goNow?"Go now":"Free time"} <span class="pill ${n.c.kind==="ll"?"ll":"ghost"}">${n.c.kind==="ll"?"Lightning Lane":"Show"}</span></div>
+    hero.innerHTML=`<div class="glass hero"><div class="kicker">${goNow?"Go now":"Free time"} <span class="pill ${n.c.kind==="ll"?"ll":"ghost"}">${n.c.kind==="ll"?"Lightning Lane":n.c.kind==="nap"?"Nap":"Show"}</span></div>
       <div class="name">${esc(n.c.name)}</div>
-      <div class="where">${n.c.kind==="ll"?"window "+hm(n.c.start)+" to "+hm(n.c.end):"starts "+hm(n.c.start)}</div>
+      <div class="where">${n.c.kind==="ll"?"window "+hm(n.c.start)+" to "+hm(n.c.end):n.c.kind==="nap"?"asleep "+hm(n.c.start)+" to "+hm(n.c.end):"starts "+hm(n.c.start)}</div>
       <div class="facts"><div class="fact"><b>${n.walk}</b><span>min walk</span></div><div class="fact ${goNow?"wait-long":"wait-short"}"><b>${hm(n.leave)}</b><span>leave by</span></div><div class="fact"><b>${n.free}</b><span>min spare</span></div></div>
-      <p class="why">${goNow?"Head over now, nothing on your list fits before it.":"Nothing on your list fits before "+n.c.label+". Good moment for a snack, the shops or a bench nearby."}</p>
-      <div class="acts"><button class="btn primary" data-open="${n.c.id}">Details</button></div></div>`;alts.innerHTML="";}
+      <p class="why">${n.c.kind==="nap"?"Nothing on your list fits before the nap. Find a quiet spot and let her wind down.":goNow?"Head over now, nothing on your list fits before it.":"Nothing on your list fits before "+n.c.label+". Good moment for a snack, the shops or a bench nearby."}</p>
+      <div class="acts">${n.c.kind==="nap"?`<button class="btn primary" data-go="us">Change the nap</button>`:`<button class="btn primary" data-open="${n.c.id}">Details</button>`}</div></div>`;alts.innerHTML="";}
   else if(!c.length){const anyOpen=Object.keys(ATT).some(id=>statusOf(id)==="OPERATING");hero.innerHTML=`<div class="glass empty"><div class="name">${anyOpen?"Nothing left on your list":"The park is quiet"}</div><p class="muted small">${anyOpen?"Everything you picked is done, closed, or too tall for someone. Add more in Rides, or turn off the height filter in Us.":"Rides aren't reporting yet. Suggestions appear as soon as the park opens."}</p></div>`;alts.innerHTML="";}
   else{
     const t=c[0];const a=t.a;const wc=waitClass(t.wait);const ll=llOf(a.id);
@@ -579,7 +594,7 @@ function renderNow(){
   sEl.innerHTML=sh.slice(0,12).map(s=>`<button class="glass show ${s.mins<=45?"soon":""}" data-open="${s.id}"><b>${s.want?"★ ":""}${esc(s.name)}</b><div class="when">${fmtT(s.start)}</div><div class="in">${s.mins<=0?"starting now":s.mins<60?"in "+s.mins+" min":"in "+Math.floor(s.mins/60)+" h "+(s.mins%60)+" min"}${s.walk?" · "+s.walk+" min walk":""}</div></button>`).join("");
   /* LL */
   const lls=Object.values(ATT).map(a=>({a,ll:llOf(a.id)})).filter(x=>x.ll&&x.ll.state==="AVAILABLE"&&statusOf(x.a.id)==="OPERATING").sort((x,y)=>new Date(x.ll.start||0)-new Date(y.ll.start||0));
-  $("#llnow").innerHTML=lls.length?lls.slice(0,8).map(({a,ll})=>`<button class="glass row" data-open="${a.id}"><span><span class="n">${esc(a.name)}</span><span class="m"><span class="pill ll">${ll.paid?"Single pass "+(ll.price||""):"Multi pass"}</span>${S.wants[a.id]?`<span class="pill ghost">on your list</span>`:""}</span></span><span class="right"><span class="wait-big ${waitClass(waitOf(a.id))}">${ll.start?fmtT(ll.start):"now"}</span><span class="ago">standby ${waitOf(a.id)>=0?waitOf(a.id)+" min":"open"}</span></span></button>`).join(""):`<p class="small muted" style="padding:4px 6px">No Lightning Lane return times are posted right now.</p>`;
+  $("#llnow").innerHTML=lls.length?lls.slice(0,8).map(({a,ll})=>`<button class="glass row" data-open="${a.id}"><span><span class="n">${esc(a.name)}</span><span class="m"><span class="pill ll">${ll.paid?"Single pass "+(ll.price||""):"Multi pass"}</span>${S.wants[a.id]?`<span class="pill ghost">on your list</span>`:""}${ll.start&&inNap(isoToParkMins(ll.start))?`<span class="pill long">in the nap</span>`:""}</span></span><span class="right"><span class="wait-big ${waitClass(waitOf(a.id))}">${ll.start?fmtT(ll.start):"now"}</span><span class="ago">standby ${waitOf(a.id)>=0?waitOf(a.id)+" min":"open"}</span></span></button>`).join(""):`<p class="small muted" style="padding:4px 6px">No Lightning Lane return times are posted right now.</p>`;
 }
 function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
 
@@ -648,6 +663,7 @@ function renderUs(){
     return `<div class="glass member"><input placeholder="Name" value="${esc(m.name)}" data-mi="${i}" data-f="name"><div><input class="h" type="number" inputmode="numeric" min="50" max="230" value="${m.cm||""}" data-mi="${i}" data-f="cm" placeholder="cm"><div class="unit">cm</div></div><button class="x" data-rm="${i}" aria-label="Remove">×</button>${m.cm&&cant.length?`<div class="fit">Too short for ${cant.join(", ")}</div>`:(m.cm?`<div class="fit">Tall enough for everything</div>`:"")}</div>`}).join("");
   $("#swFit").classList.toggle("on",S.fitOnly);
   document.querySelectorAll("[data-pace]").forEach(b=>b.classList.toggle("on",+b.dataset.pace===S.pace));
+  const nap=S.nap||{};document.querySelectorAll("[data-nap]").forEach(i=>{if(document.activeElement!==i)i.value=t2v(nap[i.dataset.nap])});$("[data-napclear]").hidden=!napWin();
   $("#paceTxt").textContent=S.pace<70?"Strollers, little legs, photo stops":S.pace>85?"Adults on a mission":"A family stroll with the odd detour";
   const done=Object.keys(S.done).filter(k=>S.done[k]&&ATT[k]).length,want=Object.values(S.wants).filter(x=>x>0).length;const open=Object.keys(ATT).filter(id=>statusOf(id)==="OPERATING").length;
   $("#stats").innerHTML=`<div class="glass fact"><b>${done}</b><span>done today</span></div><div class="glass fact"><b>${Math.max(0,want-done)}</b><span>still to do</span></div><div class="glass fact"><b>${open}</b><span>rides open</span></div>`;
@@ -704,7 +720,7 @@ function startGps(){
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-tab],[data-go],[data-open],[data-done],[data-skip],[data-want],[data-here],[data-land],[data-filter],[data-rm],[data-chk],[data-pace],[data-preset]");
+  const t=e.target.closest("[data-tab],[data-go],[data-open],[data-done],[data-skip],[data-want],[data-here],[data-land],[data-filter],[data-rm],[data-chk],[data-pace],[data-preset],[data-napclear]");
   if(!t)return;const d=t.dataset;
   if(d.tab||d.go){showTab(d.tab||d.go)}
   else if(d.open){openSheet(d.open)}
@@ -715,6 +731,7 @@ document.addEventListener("click",e=>{
   else if(d.land){S.loc={mode:"manual",land:d.land};if(gpsWatch){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null}save();closeSheet();render()}
   else if(d.filter){S.filter=d.filter;save();renderRides()}
   else if(d.preset){applyPreset(d.preset)}
+  else if(d.napclear!=null){S.nap={start:null,end:null};save();toast("No nap today");render()}
   else if(d.rm){S.members.splice(+d.rm,1);save();render()}
   else if(d.chk){S.checks[d.chk]=!S.checks[d.chk];save();renderUs()}
   else if(d.pace){S.pace=+d.pace;save();render()}
@@ -722,7 +739,8 @@ document.addEventListener("click",e=>{
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset.mi!=null){const m=S.members[+t.dataset.mi];if(!m)return;if(t.dataset.f==="cm")m.cm=+t.value||0;else m.name=t.value;save();if(t.dataset.f==="cm")clearTimeout(window._rt),window._rt=setTimeout(()=>{renderNow();renderRides();renderMap();document.querySelectorAll(".member .fit").forEach((f,i)=>{});},400)}
   if(t.id==="notesTxt"){S.notes=t.value;save()}});
 document.addEventListener("change",e=>{if(e.target.dataset.mi!=null)renderUs();
-  if(e.target.dataset.llt){const [h,m]=e.target.value.split(":").map(Number);if(isNaN(h))return;const start=h*60+m;S.ll[e.target.dataset.llt]={start,end:start+60};save();toast("Window "+hm(start)+" to "+hm(start+60));openSheet(e.target.dataset.llt);render()}});
+  if(e.target.dataset.nap){S.nap=S.nap||{start:null,end:null};const v=e.target.value;if(!v){S.nap[e.target.dataset.nap]=null}else{const [h,m]=v.split(":").map(Number);S.nap[e.target.dataset.nap]=h*60+m}save();const n=napWin();if(n)toast("Nap "+hm(n.start)+" to "+hm(n.end));render()}
+  if(e.target.dataset.llt){const [h,m]=e.target.value.split(":").map(Number);if(isNaN(h))return;const start=h*60+m;S.ll[e.target.dataset.llt]={start,end:start+60};save();const n=napWin();toast(n&&start<n.end&&start+60>n.start?"That window overlaps the nap":"Window "+hm(start)+" to "+hm(start+60));openSheet(e.target.dataset.llt);render()}});
 document.addEventListener("click",e=>{const t=e.target.closest("[data-llclear]");if(!t)return;delete S.ll[t.dataset.llclear];save();openSheet(t.dataset.llclear);render()});
 $("#addMember").onclick=()=>{S.members.push({name:"",cm:0});save();renderUs();const inp=document.querySelector(`[data-mi="${S.members.length-1}"][data-f="name"]`);if(inp)inp.focus()};
 $("#swFit").onclick=()=>{S.fitOnly=!S.fitOnly;save();render()};

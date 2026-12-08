@@ -60,6 +60,10 @@ suggests a ride you could not finish before the window closes. Mark a parade or 
 as a want and the same rule applies to its start time. When nothing on the list fits before
 the next window or show, the Now tab says where to be, by when, and how much spare time you have.
 
+## Nap window
+
+In the Us tab, set when the little one sleeps (for example 13:15 to 14:45). From then on nothing is suggested that would finish after the nap starts, a "Free time" card tells you to wind down when nothing fits, the Now tab shows a "Let her sleep" card with the minutes left and the next commitment while she is asleep, and Lightning Lane return times that fall inside the nap are flagged "in the nap". Tap the × next to the times to clear it. The replay in `sim/nap.py` uses the same rule.
+
 ## Replay test
 
 `sim/simulate.py` builds a synthetic two-week wait dataset (no public source offers real
