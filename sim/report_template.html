@@ -4,39 +4,49 @@
 <title>Kingdom Day replay</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Figtree:wght@400;500;600&display=swap">
 <style>
-:root{--ink:#2a3147;--ink-2:#5c6482;--ink-3:#8a91ab;--edge:rgba(255,255,255,.8);--app:#5b74cc;--route:#d98c2b;--random:#7a8194;--surface:#f4f5fb}
+:root{--ink:#2a3147;--ink-2:#5c6482;--ink-3:#8a91ab;--edge:rgba(255,255,255,.8);--app:#5b74cc;--route:#d98c2b;--random:#7a8194;--queue:#5b74cc;--walk:#d98c2b;--ride:#4f9d7a;--idle:#c9cbd6}
 *{box-sizing:border-box}body{margin:0;font-family:Figtree,system-ui,sans-serif;color:var(--ink);background:linear-gradient(160deg,#eef2fb,#fbeff3 55%,#eef7f1);min-height:100vh}
-main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+main{max-width:880px;margin:0 auto;padding:28px 18px 60px}
 h1{font-family:Fraunces,serif;font-weight:600;font-size:34px;letter-spacing:-.02em;margin:0 0 6px}
 h2{font-family:Fraunces,serif;font-weight:500;font-size:22px;margin:34px 0 10px}
-p{line-height:1.5;max-width:70ch}.muted{color:var(--ink-2)}
+p{line-height:1.5;max-width:72ch}.muted{color:var(--ink-2)}.note{font-size:13px;color:var(--ink-2);margin:8px 0 0}
 .card{background:rgba(255,255,255,.55);border:1px solid var(--edge);border-radius:20px;padding:18px 20px;backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 #fff}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
 .tile b{display:block;font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1.1}.tile span{font-size:13px;color:var(--ink-2)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:640px){.two{grid-template-columns:1fr}}
 svg{width:100%;height:auto;display:block;overflow:visible}
 svg text{font-family:Figtree,sans-serif;font-size:12px;fill:var(--ink-2)}
 svg .lbl{fill:var(--ink);font-weight:600}svg .grid{stroke:rgba(42,49,71,.08)}svg .axis{stroke:rgba(42,49,71,.25)}
-.legend{display:flex;gap:16px;font-size:13px;color:var(--ink-2);margin:4px 0 10px}.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
-.tip{position:fixed;pointer-events:none;background:#2a3147;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .1s;z-index:9}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink-2);margin:4px 0 10px}.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+.tip{position:fixed;pointer-events:none;background:#2a3147;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .1s;z-index:9;max-width:260px}
 table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:right;padding:6px 8px;border-bottom:1px solid rgba(42,49,71,.1)}th:first-child,td:first-child{text-align:left}
-.ok{color:#1f6b45;font-weight:600}
-details summary{cursor:pointer;color:var(--ink-2);font-size:13px;margin-top:10px}
+.ok{color:#1f6b45;font-weight:600}.verdict{font-family:Fraunces,serif;font-size:20px;line-height:1.35;margin:0 0 10px}
+ol{padding-left:20px;line-height:1.55}ol li{margin-bottom:6px}
 </style></head><body><main>
-<h1>Does the planner earn its place?</h1>
-<p class="muted">A two-week replay of a 12-ride family list through Magic Kingdom, 140 runs per strategy from random start spots and start times, plus a 60-snapshot break test of the real app. The wait data is synthetic: it mirrors each ride's typical wait, the daily curve, weekends, the 3 pm parade dip and random breakdowns, because no public source gives two weeks of real history.</p>
+<h1>Is the planner worth it with Multi Pass?</h1>
+<p class="muted">A two-week replay of a 12-ride family list plus the 3 pm parade and the 9 pm fireworks through Magic Kingdom, 140 runs per setting from random start spots and start times, with and without Lightning Lane Multi Pass, plus a 60-snapshot break test of the real app. The waits are synthetic (each ride's typical wait, the daily curve, weekends, the parade dip, random breakdowns) because no public source gives two weeks of real history. Multi Pass is modelled for off-site guests: three windows booked at 7:00, one per attraction, rebook right after each use, with the earliest offered window drifting later through the day the more popular the ride. Every strategy can read the posted wait, so none joins a queue that would make it miss a show or a booked window: the app's only edge is the order it picks.</p>
 <div class="tiles" id="tiles"></div>
 
-<h2>Walking distance per visit</h2>
-<div class="card"><div class="legend" id="lg1"></div><div id="c1"></div></div>
+<h2>Straight answer</h2>
+<div class="card" id="verdict"></div>
 
-<h2>Time from first step to last ride</h2>
-<div class="card"><div class="legend" id="lg2"></div><div id="c2"></div><p class="muted" style="font-size:13px;margin:8px 0 0">Bar is the average; the thin line is the 10th to 90th percentile across runs.</p></div>
+<h2>First step to last ride, with and without Multi Pass</h2>
+<div class="card"><div class="legend" id="lg1"></div><div id="c1"></div><p class="note">Average over runs that finished the list. The thin line is the 10th to 90th percentile.</p></div>
+
+<h2>Where the day goes, with Multi Pass</h2>
+<div class="card"><div class="legend" id="lg2"></div><div id="c2"></div><p class="note">Idle is time with nothing on the list that fits before the next window or show: a snack, the shops, a bench. The app trades queue and walking for idle.</p></div>
+
+<h2>Wait versus walking weighting</h2>
+<div class="card"><div class="two"><div id="c3a"></div><div id="c3b"></div></div><p class="note">The blend is the share of the score's cost given to queue minutes; the rest goes to walking minutes (one walking minute counts as eight queue minutes at 50/50). Finish time is flat across the range, so the app uses 40/60 and walks a little less.</p></div>
+
+<h2>How to use Multi Pass well</h2>
+<div class="card"><div class="legend" id="lg4"></div><div class="two"><div id="c4a"></div><div id="c4b"></div></div><p class="note">Left: which three rides to book at 7:00. "Biggest saving" books the rides whose standby wait at the window will be longest. "Soonest window" books whatever returns first. Right: minutes between the three morning windows.</p></div>
 
 <h2>Minutes the app saves, run by run</h2>
-<div class="card"><div class="legend" id="lg3"></div><div id="c3"></div><p class="muted" style="font-size:13px;margin:8px 0 0">Each dot is one of the 140 paired runs: same day, same start, same list. Right of the line the app finished first.</p></div>
+<div class="card"><div class="legend" id="lg5"></div><div id="c5"></div><p class="note">Each dot is one paired run: same day, same start, same list. Right of the line the app finished first.</p></div>
 
-<h2>Average time by day</h2>
-<div class="card"><div class="legend" id="lg4"></div><div id="c4"></div></div>
+<h2>Start time matters more than anything</h2>
+<div class="card"><div class="legend" id="lg6"></div><div id="c6"></div></div>
 
 <h2>Break test on the real page</h2>
 <div class="card" id="bt"></div>
@@ -45,54 +55,88 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:13px;margin-top:10px
 <div class="card"><table id="tbl"></table></div>
 <div class="tip" id="tip"></div>
 <script>
-const D=/*RESULTS*/;const R=D.r,B=D.b;
+const D=/*RESULTS*/;const R=D.r,B=D.b;const C=R.configs;const S=k=>C[k].summary;
 const COL={app:"var(--app)",route:"var(--route)",random:"var(--random)"};const NAME={app:"Kingdom Day app",route:"Pre-planned route",random:"Random order"};
-const S=R.summary;const tip=document.getElementById('tip');
+const tip=document.getElementById('tip');
 function showTip(e,t){tip.textContent=t;tip.style.opacity=1;tip.style.left=(e.clientX+12)+'px';tip.style.top=(e.clientY-28)+'px'}function hideTip(){tip.style.opacity=0}
-function legend(id,keys){document.getElementById(id).innerHTML=keys.map(k=>`<span><i style="background:${COL[k]}"></i>${NAME[k]}</span>`).join('')}
-const fmtH=m=>`${Math.floor(m/60)} h ${String(Math.round(m%60)).padStart(2,'0')}`;
+function legend(id,items){document.getElementById(id).innerHTML=items.map(([c,n])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')}
+const fmtH=m=>{m=Math.round(m);return `${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`};const km=v=>(v/1000).toFixed(1)+' km';
+const P=R.paired;
 /* tiles */
-const saveR=S.route.elapsed-S.app.elapsed,saveX=S.random.elapsed-S.app.elapsed;
-document.getElementById('tiles').innerHTML=[[Math.round(saveR)+' min','saved vs the pre-planned route'],[Math.round(saveX)+' min','saved vs a random order'],[Math.round(R.wins.route)+'%','of runs the app beat the route'],[(S.app.walk_m/1000).toFixed(1)+' km','walked with the app, vs '+(S.route.walk_m/1000).toFixed(1)+' on the route'],[B?B.checks.snapshots+' / '+B.checks.snapshots:'—','break-test snapshots with no errors']].map(([b,s])=>`<div class="card tile"><b>${b}</b><span>${s}</span></div>`).join('');
-/* chart 1: horizontal bars, walking */
-function hbars(el,keys,val,fmt,range){const W=800,H=40*keys.length+30,max=Math.max(...keys.map(k=>range?range(k)[1]:val(k)))*1.12;let s=`<svg viewBox="0 0 ${W} ${H}">`;
- for(let g=0;g<=4;g++){const x=180+(W-220)*g/4;s+=`<line class="grid" x1="${x}" x2="${x}" y1="0" y2="${H-20}"/><text x="${x}" y="${H-4}" text-anchor="middle">${fmt(max*g/4)}</text>`}
- keys.forEach((k,i)=>{const y=i*40+6,w=(W-220)*val(k)/max;s+=`<text class="lbl" x="170" y="${y+20}" text-anchor="end">${NAME[k]}</text><rect data-t="${NAME[k]}: ${fmt(val(k))}" x="180" y="${y}" width="${w}" height="26" rx="4" fill="${COL[k]}" opacity=".85"/>`;
-  if(range){const [a,b]=range(k).map(v=>180+(W-220)*v/max);s+=`<line x1="${a}" x2="${b}" y1="${y+13}" y2="${y+13}" stroke="#2a3147" stroke-width="2" stroke-linecap="round"/><line x1="${a}" x2="${a}" y1="${y+8}" y2="${y+18}" stroke="#2a3147" stroke-width="2"/><line x1="${b}" x2="${b}" y1="${y+8}" y2="${y+18}" stroke="#2a3147" stroke-width="2"/>`}
-  s+=`<text class="lbl" x="${180+w+8}" y="${y+18}">${fmt(val(k))}</text>`});
+document.getElementById('tiles').innerHTML=[
+ [Math.round(S('route').elapsed-S('route+ll').elapsed)+' min','Multi Pass saves on the planned route'],
+ [(P['app+ll_vs_route+ll'].elapsed.median>=0?'+':'')+Math.round(P['app+ll_vs_route+ll'].elapsed.median)+' min','app vs planned route with Multi Pass, median finish'],
+ [Math.round(S('route+ll').busy_min-S('app+ll').busy_min)+' min','less walking and queuing with the app'],
+ [Math.round(P['app_vs_route'].elapsed.median)+' min','app vs planned route without Multi Pass, median'],
+ [B?B.checks.snapshots+' / '+B.checks.snapshots:'—','break-test snapshots with no errors']
+].map(([b,s])=>`<div class="card tile"><b>${b}</b><span>${s}</span></div>`).join('');
+/* verdict */
+const vr=P['app+ll_vs_route+ll'].elapsed,va=P['app_vs_route'].elapsed;
+document.getElementById('verdict').innerHTML=`<p class="verdict">With Multi Pass, a good pre-planned route finishes the list about as fast as the app, and slightly faster at the median. The app's real gains are ${Math.round(S('route+ll').busy_min-S('app+ll').busy_min)} fewer minutes on your feet or in a queue and ${km(S('route+ll').walk_m-S('app+ll').walk_m)} less walking per visit, plus live awareness of breakdowns and windows that a plan cannot have.</p>
+<p>Without Multi Pass the app beats the route by ${Math.round(va.median)} minutes at the median and wins ${Math.round(va.wins_pct)}% of days. With Multi Pass the windows and the parade dictate the timeline, the list is small for the day, and the greedy recommender clears the standby rides early and then waits at the gate. The planned route burns that slack in long queues it had to do anyway, so it ends up ${Math.round(-vr.median)} minutes earlier on the median day and wins ${Math.round(100-vr.wins_pct)}% of days. Multi Pass itself is worth about ${fmtH(S('route').elapsed-S('route+ll').elapsed)} per day, ten times either effect.</p>
+<p><b>What saves the most, in order:</b></p><ol>
+<li>Be inside at opening. Starting at 9:00 instead of 12:00 is worth ${fmtH(R.by_start['route+ll'][720]-R.by_start['route+ll'][540])} on the route with Multi Pass.</li>
+<li>Multi Pass, used well: ${fmtH(S('route').elapsed-S('route+ll').elapsed)} saved, more on weekends.</li>
+<li>Book the three biggest savings at 7:00, not the earliest windows: ${Math.round(S('heur_route_soonest').elapsed-S('heur_route_saving').elapsed)} minutes between those two choices on the route.</li>
+<li>Space the three morning windows about 30 minutes apart: back-to-back windows get lost, an hour or more apart idles.</li>
+<li>Then let the app pick the order and tell you when to leave for a window or show: a quarter hour less queuing and walking, and no missed windows.</li></ol>`;
+/* chart 1: grouped bars */
+function grouped(el){const W=820,groups=['app','route','random'],H=groups.length*64+30;const max=Math.max(...groups.flatMap(g=>[S(g).elapsed_p90,S(g+'+ll').elapsed_p90]))*1.08;let s=`<svg viewBox="0 0 ${W} ${H}">`;
+ for(let g=0;g<=4;g++){const x=190+(W-230)*g/4;s+=`<line class="grid" x1="${x}" x2="${x}" y1="0" y2="${H-22}"/><text x="${x}" y="${H-4}" text-anchor="middle">${fmtH(max*g/4)}</text>`}
+ groups.forEach((g,i)=>{s+=`<text class="lbl" x="180" y="${i*64+30}" text-anchor="end">${NAME[g]}</text>`;[['',1],['+ll',.45]].forEach(([suf,op],j)=>{const k=g+suf,y=i*64+6+j*26,sm=S(k),w=(W-230)*sm.elapsed/max;
+  s+=`<rect data-t="${NAME[g]}${suf?' with Multi Pass':' standby only'}: ${fmtH(sm.elapsed)}" x="190" y="${y}" width="${w}" height="20" rx="4" fill="${COL[g]}" opacity="${op}"/>`;
+  const [a,b]=[sm.elapsed_p10,sm.elapsed_p90].map(v=>190+(W-230)*v/max);s+=`<line x1="${a}" x2="${b}" y1="${y+10}" y2="${y+10}" stroke="#2a3147" stroke-width="1.5"/><line x1="${a}" x2="${a}" y1="${y+6}" y2="${y+14}" stroke="#2a3147" stroke-width="1.5"/><line x1="${b}" x2="${b}" y1="${y+6}" y2="${y+14}" stroke="#2a3147" stroke-width="1.5"/>`;
+  s+=`<text x="${Math.max(190+w,b)+8}" y="${y+14}" class="lbl" style="font-size:11px">${suf?'Multi Pass':'standby'} ${fmtH(sm.elapsed)}</text>`})});
  document.getElementById(el).innerHTML=s+'</svg>'}
-hbars('c1',['app','route','random'],k=>S[k].walk_m,v=>(v/1000).toFixed(1)+' km');legend('lg1',[]);
-hbars('c2',['app','route','random'],k=>S[k].elapsed,fmtH,k=>[S[k].elapsed_p10,S[k].elapsed_p90]);legend('lg2',[]);
-/* chart 3: strip plots of minutes saved */
-const by={};R.rows.forEach(r=>{(by[r.day+'|'+r.k]=by[r.day+'|'+r.k]||{})[r.strategy]=r});
-const pairs=Object.values(by);
-function strip(el){const W=800,H=190;const series=[['route',pairs.map(p=>p.route.elapsed-p.app.elapsed)],['random',pairs.map(p=>p.random.elapsed-p.app.elapsed)]];
- const all=series.flatMap(s=>s[1]);const lo=Math.min(...all,-10),hi=Math.max(...all,10);const x=v=>40+(W-60)*(v-lo)/(hi-lo);let s=`<svg viewBox="0 0 ${W} ${H}">`;
- for(let g=-120;g<=240;g+=60){if(g<lo||g>hi)continue;s+=`<line class="grid" x1="${x(g)}" x2="${x(g)}" y1="10" y2="${H-24}"/><text x="${x(g)}" y="${H-6}" text-anchor="middle">${g>0?'+':''}${g} min</text>`}
+grouped('c1');legend('lg1',[]);
+/* chart 2: stacked time budget */
+function stacked(el){const W=820,keys=['app+ll','route+ll','random+ll'],H=keys.length*44+30;const parts=k=>{const sm=S(k);return [['queue',sm.wait_min,'Standing in queues'],['walk',sm.walk_m/78,'Walking'],['ride',sm.busy_min-sm.wait_min-sm.walk_m/78,'On rides'],['idle',sm.idle_min,'Idle']]};
+ const max=Math.max(...keys.map(k=>parts(k).reduce((a,p)=>a+p[1],0)))*1.05;let s=`<svg viewBox="0 0 ${W} ${H}">`;
+ for(let g=0;g<=4;g++){const x=190+(W-230)*g/4;s+=`<line class="grid" x1="${x}" x2="${x}" y1="0" y2="${H-22}"/><text x="${x}" y="${H-4}" text-anchor="middle">${fmtH(max*g/4)}</text>`}
+ keys.forEach((k,i)=>{const y=i*44+8;let x=190;s+=`<text class="lbl" x="180" y="${y+17}" text-anchor="end">${NAME[k.replace('+ll','')]}</text>`;parts(k).forEach(([c,v,n])=>{const w=(W-230)*v/max-2;s+=`<rect data-t="${NAME[k.replace('+ll','')]}, ${n.toLowerCase()}: ${fmtH(v)}" x="${x}" y="${y}" width="${Math.max(0,w)}" height="24" rx="3" fill="var(--${c})"/>`;if(w>46)s+=`<text x="${x+w/2}" y="${y+16}" text-anchor="middle" style="fill:#fff;font-weight:600;font-size:11px">${Math.round(v)}</text>`;x+=w+2})});
+ document.getElementById(el).innerHTML=s+'</svg>'}
+stacked('c2');legend('lg2',[['var(--queue)','Standing in queues'],['var(--walk)','Walking'],['var(--ride)','On rides'],['var(--idle)','Idle, minutes']]);
+/* chart 3: alpha sweep, two small multiples */
+function small(el,title,val,fmt,color){const W=400,H=200,L=60,T=28,Bt=34;const xs=R.alphas;const vals=xs.map(a=>val(S('alpha'+a)));const lo=Math.min(...vals)*.97,hi=Math.max(...vals)*1.03;const x=i=>L+(W-L-16)*i/(xs.length-1),y=v=>T+(H-T-Bt)*(1-(v-lo)/(hi-lo));
+ let s=`<svg viewBox="0 0 ${W} ${H}"><text class="lbl" x="${L}" y="14">${title}</text>`;for(let g=0;g<=3;g++){const v=lo+(hi-lo)*g/3;s+=`<line class="grid" x1="${L}" x2="${W-16}" y1="${y(v)}" y2="${y(v)}"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`}
+ xs.forEach((a,i)=>s+=`<text x="${x(i)}" y="${H-12}" text-anchor="middle">${Math.round(a*100)}/${Math.round(100-a*100)}</text>`);
+ s+=`<path d="M${xs.map((a,i)=>x(i)+','+y(vals[i])).join('L')}" fill="none" stroke="${color}" stroke-width="2.5"/>`;xs.forEach((a,i)=>s+=`<circle data-t="${Math.round(a*100)}% wait / ${Math.round(100-a*100)}% walk: ${fmt(vals[i])}" cx="${x(i)}" cy="${y(vals[i])}" r="${a===.4?6:4}" fill="${a===.4?'#2a3147':color}" stroke="#fff" stroke-width="1.5"/>`);
+ s+=`<text x="${W/2}" y="${H+2}" text-anchor="middle" style="font-size:11px">wait / walk share</text>`;document.getElementById(el).innerHTML=s+'</svg>'}
+small('c3a','Finish time',sm=>sm.elapsed,fmtH,'var(--app)');small('c3b','Walking per visit',sm=>sm.walk_m,km,'var(--walk)');
+/* chart 4: tactics */
+function tactics(el,rows,fmt){const W=400,H=rows.length*34+26;const max=Math.max(...rows.map(r=>r[1]))*1.15;let s=`<svg viewBox="0 0 ${W} ${H}">`;
+ rows.forEach(([n,v,k],i)=>{const y=i*34+4,w=(W-150)*v/max;s+=`<text class="lbl" x="130" y="${y+16}" text-anchor="end" style="font-size:11px">${n}</text><rect data-t="${n}: ${fmt(v)}" x="140" y="${y}" width="${w}" height="22" rx="4" fill="${COL[k]}" opacity=".85"/><text class="lbl" x="${146+w}" y="${y+15}" style="font-size:11px">${fmt(v)}</text>`});
+ document.getElementById(el).innerHTML=s+'</svg>'}
+tactics('c4a',[['Biggest saving, route',S('heur_route_saving').elapsed,'route'],['Longest typical wait, route',S('heur_route_typ').elapsed,'route'],['Soonest window, route',S('heur_route_soonest').elapsed,'route'],['Biggest saving, app',S('heur_app_saving').elapsed,'app'],['Longest typical wait, app',S('heur_app_typ').elapsed,'app'],['Soonest window, app',S('heur_app_soonest').elapsed,'app']],fmtH);
+tactics('c4b',[0,30,60,100].flatMap(st=>[[st+' min apart, route',S('stagger'+st+'_route').elapsed,'route'],[st+' min apart, app',S('stagger'+st+'_app').elapsed,'app']]),fmtH);
+legend('lg4',[['var(--route)','Pre-planned route'],['var(--app)','Kingdom Day app']]);
+/* chart 5: strips */
+function strip(el){const W=820,H=200;const series=[['Without Multi Pass, app vs route',P['app_vs_route'].elapsed.diffs,'route'],['With Multi Pass, app vs route',P['app+ll_vs_route+ll'].elapsed.diffs,'app']];
+ const all=series.flatMap(s=>s[1]);const lo=Math.min(...all,-30),hi=Math.max(...all,30);const x=v=>40+(W-60)*(v-lo)/(hi-lo);let s=`<svg viewBox="0 0 ${W} ${H}">`;
+ for(let g=-180;g<=240;g+=60){if(g<lo||g>hi)continue;s+=`<line class="grid" x1="${x(g)}" x2="${x(g)}" y1="10" y2="${H-24}"/><text x="${x(g)}" y="${H-6}" text-anchor="middle">${g>0?'+':''}${g} min</text>`}
  s+=`<line class="axis" x1="${x(0)}" x2="${x(0)}" y1="6" y2="${H-20}" stroke-width="1.5"/>`;
- series.forEach(([k,vals],si)=>{const y0=48+si*70;const bins={};vals.forEach(v=>{const b=Math.round(v/4);bins[b]=(bins[b]||0)+1});
-  vals.forEach((v,i)=>{const b=Math.round(v/4);const n=bins[b];const j=(i*7)%n;const y=y0+ (j-(n-1)/2)*5;s+=`<circle data-t="${NAME[k]}: ${v>0?'app finished '+v+' min earlier':'app finished '+(-v)+' min later'}" cx="${x(v)}" cy="${y}" r="4" fill="${COL[k]}" fill-opacity=".55" stroke="#fff" stroke-width="1"/>`});
-  const med=vals.slice().sort((a,b)=>a-b)[Math.floor(vals.length/2)];s+=`<text class="lbl" x="${x(lo)}" y="${y0-26}">vs ${NAME[k].toLowerCase()}: median ${med>0?'+':''}${med} min</text>`});
+ series.forEach(([n,vals,k],si)=>{const y0=52+si*74;const bins={};vals.forEach(v=>{const b=Math.round(v/5);bins[b]=(bins[b]||0)+1});
+  vals.forEach((v,i)=>{const b=Math.round(v/5);const nn=bins[b];const j=(i*7)%nn;const y=y0+(j-(nn-1)/2)*5;s+=`<circle data-t="${v>0?'app finished '+v+' min earlier':'app finished '+(-v)+' min later'}" cx="${x(v)}" cy="${y}" r="4" fill="${COL[k]}" fill-opacity=".55" stroke="#fff" stroke-width="1"/>`});
+  const med=vals.slice().sort((a,b)=>a-b)[Math.floor(vals.length/2)];s+=`<text class="lbl" x="${x(lo)}" y="${y0-30}">${n}: median ${med>0?'+':''}${med} min, app first in ${Math.round(100*vals.filter(v=>v>0).length/vals.length)}% of runs</text>`});
  document.getElementById(el).innerHTML=s+'</svg>'}
-strip('c3');legend('lg3',['route','random']);
-/* chart 4: lines by day */
-function lines(el){const days=Object.keys(R.by_day);const W=800,H=260,L=56,Rr=130,T=14,Bt=36;const keys=['app','route','random'];
- const vals=days.flatMap(d=>keys.map(k=>R.by_day[d][k]));const lo=Math.floor(Math.min(...vals)/60)*60,hi=Math.ceil(Math.max(...vals)/60)*60;
- const x=i=>L+(W-L-Rr)*i/(days.length-1),y=v=>T+(H-T-Bt)*(1-(v-lo)/(hi-lo));let s=`<svg viewBox="0 0 ${W} ${H}">`;
+strip('c5');legend('lg5',[]);
+/* chart 6: by start time */
+function lines(el){const keys=['app','route','app+ll','route+ll'];const xs=Object.keys(R.by_start.app).map(Number).sort((a,b)=>a-b);const W=820,H=260,L=60,Rr=170,T=14,Bt=36;
+ const vals=xs.flatMap(t=>keys.map(k=>R.by_start[k][t]));const lo=Math.floor(Math.min(...vals)/60)*60,hi=Math.ceil(Math.max(...vals)/60)*60;const x=i=>L+(W-L-Rr)*i/(xs.length-1),y=v=>T+(H-T-Bt)*(1-(v-lo)/(hi-lo));let s=`<svg viewBox="0 0 ${W} ${H}">`;
  for(let g=lo;g<=hi;g+=60)s+=`<line class="grid" x1="${L}" x2="${W-Rr}" y1="${y(g)}" y2="${y(g)}"/><text x="${L-8}" y="${y(g)+4}" text-anchor="end">${fmtH(g)}</text>`;
- days.forEach((d,i)=>{if(i%2==0)s+=`<text x="${x(i)}" y="${H-12}" text-anchor="middle">${d.slice(5)}</text>`;const wd=new Date(d+'T12:00:00').getDay();if(wd==0||wd==6)s+=`<rect x="${x(i)-10}" y="${T}" width="20" height="${H-T-Bt}" fill="rgba(42,49,71,.04)"/>`});
- keys.forEach(k=>{const pts=days.map((d,i)=>[x(i),y(R.by_day[d][k])]);s+=`<path d="M${pts.map(p=>p.join(',')).join('L')}" fill="none" stroke="${COL[k]}" stroke-width="2.5" stroke-linejoin="round"/>`;
-  pts.forEach((p,i)=>s+=`<circle data-t="${NAME[k]} on ${days[i]}: ${fmtH(R.by_day[days[i]][k])}" cx="${p[0]}" cy="${p[1]}" r="8" fill="transparent"/><circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${COL[k]}" stroke="#fff" stroke-width="1.5"/>`);
-  });
- /* end labels, pushed apart so they never overlap */
- const ends=keys.map(k=>({k,y:y(R.by_day[days[days.length-1]][k])})).sort((a,b)=>a.y-b.y);
- for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<16)ends[i].y=ends[i-1].y+16;
- ends.forEach(e=>{s+=`<text class="lbl" x="${W-Rr+12}" y="${e.y+4}" style="fill:${COL[e.k]}">${NAME[e.k]}</text>`});
- s+=`<text x="${L}" y="${T-2}" style="font-size:11px">shaded columns are weekends</text>`;document.getElementById(el).innerHTML=s+'</svg>'}
-lines('c4');legend('lg4',['app','route','random']);
+ xs.forEach((t,i)=>s+=`<text x="${x(i)}" y="${H-12}" text-anchor="middle">start ${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}</text>`);
+ const ends=[];keys.forEach(k=>{const base=k.replace('+ll','');const pts=xs.map((t,i)=>[x(i),y(R.by_start[k][t])]);s+=`<path d="M${pts.map(p=>p.join(',')).join('L')}" fill="none" stroke="${COL[base]}" stroke-width="2.5" ${k.includes('+ll')?'':'stroke-dasharray="6 5"'} stroke-linejoin="round"/>`;
+  pts.forEach((p,i)=>s+=`<circle data-t="${NAME[base]}${k.includes('+ll')?' with Multi Pass':' standby only'}, start ${Math.floor(xs[i]/60)}:${String(xs[i]%60).padStart(2,'0')}: ${fmtH(R.by_start[k][xs[i]])}" cx="${p[0]}" cy="${p[1]}" r="8" fill="transparent"/><circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${COL[base]}" stroke="#fff" stroke-width="1.5"/>`);
+  ends.push({k,base,y:pts[pts.length-1][1]})});
+ ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<16)ends[i].y=ends[i-1].y+16;
+ ends.forEach(e=>s+=`<text class="lbl" x="${W-Rr+12}" y="${e.y+4}" style="fill:${COL[e.base]};font-size:11px">${NAME[e.base]}${e.k.includes('+ll')?', Multi Pass':', standby'}</text>`);
+ document.getElementById(el).innerHTML=s+'</svg>'}
+lines('c6');legend('lg6',[['var(--app)','Kingdom Day app'],['var(--route)','Pre-planned route']]);document.getElementById('lg6').insertAdjacentHTML('beforeend','<span>solid: with Multi Pass, dashed: standby only</span>');
 /* break test */
-document.getElementById('bt').innerHTML=B?`<p><span class="ok">${B.checks.snapshots} random snapshots, ${B.fails.length} failures, ${B.errs.length} page errors.</span> Each snapshot loaded a random day and time from the dataset into the live page, set a random position, list of 4 to 12 rides, party (adults only or with a child of 85 to 125 cm), height filter and pace, then rendered every tab, opened a detail sheet and the location picker.</p><table><tr><th>Check</th><th>Count</th></tr>${Object.entries(B.checks).filter(([k])=>!['recoEligible','sheetOk'].includes(k)).map(([k,v])=>`<tr><td>${({snapshots:'Snapshots rendered',heroShown:'A "Next up" ride was shown',emptyShown:'Empty state shown instead',recoOperating:'Recommended ride was open',recoOnList:'Recommended ride was on the list and not done',mapNodes:'Map drew all attractions',fitViolations:'Height-filter violations'})[k]||k}</td><td>${v}</td></tr>`).join('')}</table>`:'<p class="muted">No break-test file.</p>';
+const BL={snapshots:'Snapshots rendered',rideHero:'A ride was recommended',llHero:'...of which through a held Lightning Lane window',commitmentCard:'Nothing fit: "go now" or "free time" card shown',emptyState:'Empty state shown',recoFeasible:'Recommendation finished before every window and show',windowHeldUsed:'Open held window was used first',llInputShown:'Lightning Lane time input on the sheet',mapNodes:'Map drew all attractions',fitViolations:'Height-filter violations'};
+document.getElementById('bt').innerHTML=B?`<p><span class="ok">${B.checks.snapshots} random snapshots, ${B.fails.length} failures, ${B.errs.length} page errors.</span> Each snapshot loaded a random day and time into the live page with a parade and fireworks on the schedule, one to three held Lightning Lane windows (some open, some ahead, some expired), a random position, a list of 4 to 12 rides, a party with or without a child, the height filter and pace, then rendered every tab and opened the sheets.</p><table><tr><th>Check</th><th>Count</th></tr>${Object.entries(B.checks).map(([k,v])=>`<tr><td>${BL[k]||k}</td><td>${v}</td></tr>`).join('')}</table>`:'<p class="muted">No break-test file.</p>';
 /* table */
-document.getElementById('tbl').innerHTML=`<tr><th>Per visit, averaged over ${R.n} runs</th>${['app','route','random'].map(k=>`<th>${NAME[k]}</th>`).join('')}</tr>`+[['Walking',k=>(S[k].walk_m/1000).toFixed(2)+' km'],['Standing in queues',k=>fmtH(S[k].wait_min)],['First step to last ride',k=>fmtH(S[k].elapsed)],['10th to 90th percentile',k=>fmtH(S[k].elapsed_p10)+' to '+fmtH(S[k].elapsed_p90)],['Rides done of 12',k=>S[k].done.toFixed(1)],['Finished the whole list',k=>S[k].finished_pct.toFixed(0)+'%']].map(([l,f])=>`<tr><td>${l}</td>${['app','route','random'].map(k=>`<td>${f(k)}</td>`).join('')}</tr>`).join('');
+const cols=['app','route','random','app+ll','route+ll','random+ll'];
+document.getElementById('tbl').innerHTML=`<tr><th>Average per visit, ${R.n} runs</th>${cols.map(k=>`<th>${({app:'App',route:'Route',random:'Random'})[k.replace('+ll','')]}${k.includes('+ll')?' + Multi Pass':''}</th>`).join('')}</tr>`+[['Walking',k=>km(S(k).walk_m)],['Standing in queues',k=>fmtH(S(k).wait_min)],['Walking, queuing, riding',k=>fmtH(S(k).busy_min)],['Idle',k=>S(k).idle_min==null?'—':Math.round(S(k).idle_min)+' min'],['First step to last ride',k=>fmtH(S(k).elapsed)],['Finished the list',k=>S(k).finished_pct.toFixed(0)+'%'],['Shows missed of 2',k=>S(k).shows_missed.toFixed(2)],['Windows used',k=>S(k).ll_used.toFixed(1)]].map(([l,f])=>`<tr><td>${l}</td>${cols.map(k=>`<td>${f(k)}</td>`).join('')}</tr>`).join('');
 document.querySelectorAll('[data-t]').forEach(e=>{e.addEventListener('mousemove',ev=>showTip(ev,e.dataset.t));e.addEventListener('mouseleave',hideTip)});
 </script></main></body></html>

@@ -1,1 +1,1 @@
-{"checks":{"snapshots":60,"heroShown":60,"emptyShown":0,"recoOperating":60,"recoOnList":60,"mapNodes":60,"fitViolations":0},"fails":[],"errs":[],"walkWeight":8}
+{"checks":{"snapshots":60,"rideHero":53,"llHero":14,"commitmentCard":7,"emptyState":0,"recoFeasible":53,"llInputShown":60,"windowHeldUsed":14,"mapNodes":60,"fitViolations":0},"fails":[],"errs":[],"alpha":0.4}

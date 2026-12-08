@@ -185,6 +185,8 @@ p{margin:0}
 .seg button.on{background:var(--ink);color:#fff}
 .seg button.on.must{background:var(--must-ink)}
 .sheet .acts{display:flex;gap:10px;margin-top:6px}
+.llhold{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:13px;color:var(--ink-2)}
+.llhold label{flex:1}.llhold input{width:110px;flex:none}
 
 /* map */
 .mapwrap{padding:12px 10px 10px;overflow:hidden}
@@ -382,13 +384,16 @@ const TIPS=[
 ];
 
 /* ---------- state ---------- */
-const DEF={members:[{name:"Me",cm:175},{name:"",cm:165}],wants:{},done:{},fitOnly:true,pace:78,loc:{mode:"manual",land:"main"},notes:"",checks:{},filter:"all"};
+const DEF={members:[{name:"Me",cm:175},{name:"",cm:165}],wants:{},done:{},ll:{},fitOnly:true,pace:78,loc:{mode:"manual",land:"main"},notes:"",checks:{},filter:"all"};
 let S=load();
-function load(){try{const s=JSON.parse(localStorage.getItem("kd1"));return s?Object.assign({},DEF,s):structuredClone(DEF)}catch(e){return structuredClone(DEF)}}
+function load(){try{const s=JSON.parse(localStorage.getItem("kd1"));const o=s?Object.assign({},DEF,s):structuredClone(DEF);o.ll=o.ll||{};return o}catch(e){return structuredClone(DEF)}}
 function save(){try{localStorage.setItem("kd1",JSON.stringify(S))}catch(e){}}
 let LIVE={}, SCHED=null, lastFetch=0, fetching=false, fetchErr=null, gps=null, gpsWatch=null, selectedId=null, tab="now";
 const REFRESH=120;
-const WALK_WEIGHT=8;
+/* Scoring weights. A walking minute is worth WALK_WEIGHT queue minutes at a 50/50 blend; WALK_ALPHA is the
+   wait share of the blend (0.4 = 40% wait, 60% walking). The two-week replay in sim/ showed time to finish
+   is flat across blends while walking drops as the walk share rises, so the app leans towards walking less. */
+const WALK_WEIGHT=8, WALK_ALPHA=0.4, LL_WAIT=8;
 
 /* ---------- utils ---------- */
 const $=s=>document.querySelector(s);
@@ -400,6 +405,24 @@ const TZ="America/New_York";
 function fmtT(iso){const d=new Date(iso);return d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit",timeZone:TZ})}
 function fmtNow(ms){return new Date(ms).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",timeZone:TZ})}
 function minsUntil(iso){return Math.round((new Date(iso)-Date.now())/60000)}
+/* minutes since midnight in park time, for the Lightning Lane windows the user types in */
+function parkMinutesNow(){const p=new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"numeric",hour12:false,timeZone:TZ}).formatToParts(new Date());const h=+p.find(x=>x.type==="hour").value%24,m=+p.find(x=>x.type==="minute").value;return h*60+m}
+function hm(mins){const h=Math.floor(((mins%1440)+1440)%1440/60),m=((mins%60)+60)%60;const d=new Date();d.setHours(h,m,0,0);return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}
+function isoToParkMins(iso){const p=new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"numeric",hour12:false,timeZone:TZ}).formatToParts(new Date(iso));return (+p.find(x=>x.type==="hour").value%24)*60+(+p.find(x=>x.type==="minute").value)}
+/* a held Lightning Lane window: {start,end} in park minutes */
+function heldLL(id){const b=S.ll[id];if(!b)return null;return {start:b.start,end:b.end}}
+/* every commitment that limits what we can start now: windows we hold and timed shows on the list */
+function commitments(){
+  const now=parkMinutesNow();const out=[];
+  for(const [id,b] of Object.entries(S.ll)){const a=ATT[id];if(!a||S.done[id])continue;if(b.end<now-5)continue;out.push({kind:"ll",id,name:a.name,due:b.end,start:b.start,pos:a,label:"your Lightning Lane window"})}
+  for(const d of Object.values(LIVE)){
+    if(d.entityType!=="SHOW"||!(S.wants[d.id]>0)||!d.showtimes||!d.showtimes.length)continue;
+    const nxt=d.showtimes.map(s=>isoToParkMins(s.startTime)).filter(m=>m>=now-5).sort((a,b)=>a-b)[0];if(nxt==null)continue;
+    const pos=d.location?{lat:d.location.latitude,lon:d.location.longitude}:null;const early=/parade|fireworks|happily|starlight/i.test(d.name)?15:5;
+    out.push({kind:"show",id:d.id,name:d.name,due:nxt-early,start:nxt,pos,label:"the show"})
+  }
+  return out.sort((a,b)=>a.due-b.due);
+}
 function waitClass(w){if(w==null)return"off";return w<20?"short":w<=45?"mid":"long"}
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),1800)}
 function myPos(){if(S.loc.mode==="gps"&&gps)return gps;if(S.loc.mode==="at"){const a=ATT[S.loc.id];if(a)return a}const l=LANDS[S.loc.land||"main"];return l}
@@ -447,31 +470,44 @@ async function fetchAll(force){
 
 /* ---------- recommender ---------- */
 function candidates(){
-  const me=myPos();const out=[];
+  const me=myPos();const now=parkMinutesNow();const cm_=commitments();const out=[];
   for(const a of Object.values(ATT)){
     const w=S.wants[a.id]||0;if(!w||S.done[a.id])continue;
-    const st=statusOf(a.id);const live=st==="OPERATING";
+    const st=statusOf(a.id);if(st!=="OPERATING")continue;
     let wait=waitOf(a.id);const unknown=wait===-1;if(unknown)wait=a.kind==="show"||a.kind==="meet"||a.kind==="transit"||a.kind==="play"?Math.min(a.typ,15):a.typ;
     const walk=walkMin(me,a)||5;const short=tooShort(a);
-    if(!live)continue;
     if(short.length&&S.fitOnly)continue;
+    const held=heldLL(a.id);let viaLL=false;
+    if(held){
+      if(held.start<=now+walk&&now+walk<=held.end){viaLL=true;wait=LL_WAIT}
+      else if(held.start>now+walk&&wait>15)continue;          /* window still ahead: hold it unless standby is trivial */
+    }
+    const finish=now+walk+wait+a.dur;let blocked=null;
+    for(const c of cm_){if(c.kind==="ll"&&c.id===a.id)continue;const back=c.pos?(walkMin(a,c.pos)||5):5;if(finish+back>c.due){blocked=c;break}}
+    if(blocked)continue;
     const value=w===2?3:1.6;
     const deal=Math.min(2,Math.max(.5,(a.typ+5)/(wait+5)));
-    /* a walking minute counts eight times a queue minute: the two-week replay in sim/ showed the
-       plain sum sent families criss-crossing the park for marginal wait savings */
-    let score=value*deal/(wait+WALK_WEIGHT*walk+a.dur+4);
+    let score=value*deal/(2*(WALK_ALPHA*wait+(1-WALK_ALPHA)*WALK_WEIGHT*walk)+a.dur+4);
     if(wait<=10)score*=1.25;
     if(short.length)score*=.6;
+    if(viaLL)score*=3;
     const why=[];
-    if(wait<=a.typ*0.6&&wait>=0)why.push("shorter than usual");
+    if(viaLL)why.push("your Lightning Lane window is open until "+hm(held.end));
+    else if(wait<=a.typ*0.6&&wait>=0)why.push("shorter than usual");
     else if(wait>=a.typ*1.4)why.push("longer than usual");
     if(walk<=3)why.push("right next to you");
     if(w===2)why.push("on your must list");
     if(short.length)why.push(short.map(m=>m.name||"someone").join(", ")+" too short, use Rider Switch");
-    out.push({a,wait,walk,score,why,unknown,short});
+    out.push({a,wait,walk,score,why,unknown,short,viaLL});
   }
   out.sort((x,y)=>y.score-x.score);
   return out;
+}
+/* when nothing fits before the next commitment, say where to be and by when */
+function nextCommitmentCard(){
+  const now=parkMinutesNow();const cm_=commitments();if(!cm_.length)return null;
+  const c=cm_[0];const me=myPos();const walk=c.pos?(walkMin(me,c.pos)||5):5;const leave=c.due-walk;
+  return {c,walk,leave,free:Math.max(0,leave-now)};
 }
 function upcomingShows(){
   const me=myPos();const list=[];
@@ -509,15 +545,22 @@ function renderNow(){
   const c=candidates();const hero=$("#hero");const alts=$("#alts");
   const wantsN=Object.values(S.wants).filter(x=>x>0).length;
   if(!wantsN){hero.innerHTML=`<div class="glass empty"><div class="name">Pick what you want to ride</div><p class="muted small">Open the Rides tab and tap anything you'd like to do today. The planner ranks them by wait and walking time from where you are.</p><div class="acts" style="justify-content:center;margin-top:14px"><button class="btn primary" style="flex:0 1 220px" data-go="rides">Choose rides</button></div></div>`;alts.innerHTML="";}
+  else if(!c.length&&nextCommitmentCard()){const n=nextCommitmentCard();const goNow=n.free<=5;
+    hero.innerHTML=`<div class="glass hero"><div class="kicker">${goNow?"Go now":"Free time"} <span class="pill ${n.c.kind==="ll"?"ll":"ghost"}">${n.c.kind==="ll"?"Lightning Lane":"Show"}</span></div>
+      <div class="name">${esc(n.c.name)}</div>
+      <div class="where">${n.c.kind==="ll"?"window "+hm(n.c.start)+" to "+hm(n.c.end):"starts "+hm(n.c.start)}</div>
+      <div class="facts"><div class="fact"><b>${n.walk}</b><span>min walk</span></div><div class="fact ${goNow?"wait-long":"wait-short"}"><b>${hm(n.leave)}</b><span>leave by</span></div><div class="fact"><b>${n.free}</b><span>min spare</span></div></div>
+      <p class="why">${goNow?"Head over now, nothing on your list fits before it.":"Nothing on your list fits before "+n.c.label+". Good moment for a snack, the shops or a bench nearby."}</p>
+      <div class="acts"><button class="btn primary" data-open="${n.c.id}">Details</button></div></div>`;alts.innerHTML="";}
   else if(!c.length){const anyOpen=Object.keys(ATT).some(id=>statusOf(id)==="OPERATING");hero.innerHTML=`<div class="glass empty"><div class="name">${anyOpen?"Nothing left on your list":"The park is quiet"}</div><p class="muted small">${anyOpen?"Everything you picked is done, closed, or too tall for someone. Add more in Rides, or turn off the height filter in Us.":"Rides aren't reporting yet. Suggestions appear as soon as the park opens."}</p></div>`;alts.innerHTML="";}
   else{
     const t=c[0];const a=t.a;const wc=waitClass(t.wait);const ll=llOf(a.id);
     hero.innerHTML=`<div class="glass hero">
-      <div class="kicker">Next up <span class="pill ${S.wants[a.id]===2?"must":"ghost"}">${S.wants[a.id]===2?"Must do":"Want"}</span>${ll&&ll.state==="AVAILABLE"?`<span class="pill ll">LL ${ll.start?fmtT(ll.start):"available"}</span>`:""}</div>
+      <div class="kicker">${t.viaLL?"Use your Lightning Lane":"Next up"} <span class="pill ${S.wants[a.id]===2?"must":"ghost"}">${S.wants[a.id]===2?"Must do":"Want"}</span>${t.viaLL?`<span class="pill ll">window to ${hm(heldLL(a.id).end)}</span>`:(ll&&ll.state==="AVAILABLE"?`<span class="pill ll">LL ${ll.start?fmtT(ll.start):"available"}</span>`:"")}</div>
       <div class="name">${esc(a.name)}</div>
       <div class="where">${LANDS[a.land].name}${a.minIn?` · min ${cm(a.minIn)} cm`:""}</div>
       <div class="facts">
-        <div class="fact wait-${wc}"><b>${t.unknown?"?":t.wait}</b><span>min wait${t.unknown?" (not posted)":""}</span></div>
+        <div class="fact wait-${wc}"><b>${t.unknown&&!t.viaLL?"?":t.wait}</b><span>${t.viaLL?"min, Lightning Lane":"min wait"+(t.unknown?" (not posted)":"")}</span></div>
         <div class="fact"><b>${t.walk}</b><span>min walk</span></div>
         <div class="fact"><b>${a.dur}</b><span>min ride</span></div>
       </div>
@@ -527,11 +570,11 @@ function renderNow(){
     const shown=new Set(c.slice(0,5).map(x=>x.a.id));
     const musts=Object.values(ATT).filter(a=>S.wants[a.id]===2&&!S.done[a.id]&&!shown.has(a.id)).map(a=>({a,w:waitOf(a.id),st:statusOf(a.id)}));
     const mustHtml=musts.length?`<div class="mustwatch"><p class="small muted">Your must-dos, waiting for a better moment</p>${musts.map(({a,w,st})=>`<button class="glass alt" data-open="${a.id}"><span class="rank" style="font-size:14px">★</span><span><span class="t">${esc(a.name)}</span><span class="s" style="display:block">${st==="OPERATING"?(w>=0?`${w} min now, usually about ${a.typ}`:"open, wait not posted"):st==="DOWN"?"temporarily down":st==="REFURBISHMENT"?"closed for refurbishment":"not open yet"}${tooShort(a).length?" · Rider Switch":""}</span></span><span class="pill ${st==="OPERATING"?waitClass(w):"off"}">${st==="OPERATING"?(w>=0?w+" min":"open"):"closed"}</span></button>`).join("")}</div>`:"";
-    alts.innerHTML=mustHtml+c.slice(1,5).map((x,i)=>`<button class="glass alt" data-open="${x.a.id}"><span class="rank">${i+2}</span><span><span class="t">${esc(x.a.name)}</span><span class="s" style="display:block">${LANDS[x.a.land].name} · ${x.walk} min walk${x.short.length?" · Rider Switch":""}</span></span><span class="pill ${waitClass(x.wait)}">${x.unknown?"open":x.wait+" min"}</span></button>`).join("");
+    alts.innerHTML=mustHtml+c.slice(1,5).map((x,i)=>`<button class="glass alt" data-open="${x.a.id}"><span class="rank">${i+2}</span><span><span class="t">${esc(x.a.name)}</span><span class="s" style="display:block">${LANDS[x.a.land].name} · ${x.walk} min walk${x.short.length?" · Rider Switch":""}</span></span><span class="pill ${x.viaLL?"ll":waitClass(x.wait)}">${x.viaLL?"LL now":x.unknown?"open":x.wait+" min"}</span></button>`).join("");
   }
   /* shows */
   const sh=upcomingShows();const sEl=$("#shows");$("#showsH").style.display=sh.length?"":"none";
-  sEl.innerHTML=sh.slice(0,12).map(s=>`<button class="glass show ${s.mins<=45?"soon":""}" data-open="${s.id}"><b>${esc(s.name)}</b><div class="when">${fmtT(s.start)}</div><div class="in">${s.mins<=0?"starting now":s.mins<60?"in "+s.mins+" min":"in "+Math.floor(s.mins/60)+" h "+(s.mins%60)+" min"}${s.walk?" · "+s.walk+" min walk":""}</div></button>`).join("");
+  sEl.innerHTML=sh.slice(0,12).map(s=>`<button class="glass show ${s.mins<=45?"soon":""}" data-open="${s.id}"><b>${s.want?"★ ":""}${esc(s.name)}</b><div class="when">${fmtT(s.start)}</div><div class="in">${s.mins<=0?"starting now":s.mins<60?"in "+s.mins+" min":"in "+Math.floor(s.mins/60)+" h "+(s.mins%60)+" min"}${s.walk?" · "+s.walk+" min walk":""}</div></button>`).join("");
   /* LL */
   const lls=Object.values(ATT).map(a=>({a,ll:llOf(a.id)})).filter(x=>x.ll&&x.ll.state==="AVAILABLE"&&statusOf(x.a.id)==="OPERATING").sort((x,y)=>new Date(x.ll.start||0)-new Date(y.ll.start||0));
   $("#llnow").innerHTML=lls.length?lls.slice(0,8).map(({a,ll})=>`<button class="glass row" data-open="${a.id}"><span><span class="n">${esc(a.name)}</span><span class="m"><span class="pill ll">${ll.paid?"Single pass "+(ll.price||""):"Multi pass"}</span>${S.wants[a.id]?`<span class="pill ghost">on your list</span>`:""}</span></span><span class="right"><span class="wait-big ${waitClass(waitOf(a.id))}">${ll.start?fmtT(ll.start):"now"}</span><span class="ago">standby ${waitOf(a.id)>=0?waitOf(a.id)+" min":"open"}</span></span></button>`).join(""):`<p class="small muted" style="padding:4px 6px">No Lightning Lane return times are posted right now.</p>`;
@@ -554,7 +597,7 @@ function renderRides(){
       const wcls=waitClass(w);const wtxt=st==="OPERATING"?(w>=0?w:"open"):st==="REFURBISHMENT"?"refurb":st==="DOWN"?"down":"closed";
       html+=`<button class="glass row want${S.wants[a.id]||0} ${S.done[a.id]?"done":""} ${short.length?"nofit":""}" data-open="${a.id}">
         <span><span class="n"><span class="wantmark"></span>${S.done[a.id]?"<s>"+esc(a.name)+"</s>":esc(a.name)}</span>
-        <span class="m"><span class="pill ghost">${KIND_LABEL[a.kind]}</span>${a.minIn?`<span class="pill ${short.length?"long":"ghost"}">${cm(a.minIn)} cm${short.length?" · "+short.map(m=>m.name||"?").join(", ")+" too short":""}</span>`:""}${ll&&ll.state==="AVAILABLE"?`<span class="pill ll">LL ${ll.start?fmtT(ll.start):""}</span>`:""}</span></span>
+        <span class="m"><span class="pill ghost">${KIND_LABEL[a.kind]}</span>${a.minIn?`<span class="pill ${short.length?"long":"ghost"}">${cm(a.minIn)} cm${short.length?" · "+short.map(m=>m.name||"?").join(", ")+" too short":""}</span>`:""}${heldLL(a.id)?`<span class="pill ll">yours ${hm(heldLL(a.id).start)}</span>`:(ll&&ll.state==="AVAILABLE"?`<span class="pill ll">LL ${ll.start?fmtT(ll.start):""}</span>`:"")}</span></span>
         <span class="right"><span class="wait-big ${st==="OPERATING"&&w>=0?wcls:"off"}">${wtxt}${st==="OPERATING"&&w>=0?"<span style='font-size:11px;font-weight:600'> min</span>":""}</span>${l2.lastUpdated&&st==="OPERATING"?`<span class="ago">${ago(l2.lastUpdated)}</span>`:""}</span></button>`;
     }
     html+=`</div>`;
@@ -605,7 +648,7 @@ function openSheet(id){
     const d=LIVE[id];if(!d)return;const me=myPos();const loc=d.location?{lat:d.location.latitude,lon:d.location.longitude}:null;const walk=loc?walkMin(me,loc):null;
     sh.innerHTML=`<div class="grab"></div><div class="name">${esc(d.name)}</div><div class="sub">${(d.showtimes||[]).map(s=>fmtT(s.startTime)).join(" · ")||"No times posted"}${walk?" · "+walk+" min walk":""}</div>
     <div class="seg"><button data-want="0" class="${!S.wants[id]?"on":""}">Skip</button><button data-want="1" class="${S.wants[id]===1?"on":""}">Want</button><button data-want="2" class="${S.wants[id]===2?"on must":""}">Must</button></div>
-    <p class="desc">Timed shows aren't ranked with the rides. Marking one as a want keeps it visible in the shows strip so you don't miss it.</p>`;
+    <p class="desc">Mark a timed show as a want and the planner stops suggesting rides you couldn't finish before it starts, then tells you when to leave.</p>`;
   }else{
     const w=waitOf(id),st=statusOf(id),ll=llOf(id),short=tooShort(a),walk=walkMin(myPos(),a);
     sh.innerHTML=`<div class="grab"></div><div class="name">${esc(a.name)}</div><div class="sub">${LANDS[a.land].name} · ${KIND_LABEL[a.kind]}</div>
@@ -617,6 +660,7 @@ function openSheet(id){
     </div>
     <p class="desc">${esc(a.desc||"")}${a.typ?` Typical midday wait about ${a.typ} min.`:""}</p>
     <div class="seg"><button data-want="0" class="${!S.wants[id]?"on":""}">Skip</button><button data-want="1" class="${S.wants[id]===1?"on":""}">Want</button><button data-want="2" class="${S.wants[id]===2?"on must":""}">Must</button></div>
+    ${ll||heldLL(id)?`<div class="llhold"><label for="llt">Lightning Lane I booked, starts at</label><input id="llt" type="time" value="${heldLL(id)?String(Math.floor(heldLL(id).start/60)).padStart(2,"0")+":"+String(heldLL(id).start%60).padStart(2,"0"):""}" data-llt="${id}">${heldLL(id)?`<button class="chip" data-llclear="${id}">Clear</button>`:""}</div>`:""}
     <div class="acts"><button class="btn primary" data-done="${id}">${S.done[id]?"Not done yet":"Mark as done"}</button><button class="btn quiet" data-here="${id}">I'm here</button></div>`;
   }
   sh.classList.add("on");$("#sheetbg").classList.add("on");renderMap();
@@ -649,7 +693,7 @@ document.addEventListener("click",e=>{
   if(!t)return;const d=t.dataset;
   if(d.tab||d.go){showTab(d.tab||d.go)}
   else if(d.open){openSheet(d.open)}
-  else if(d.done){S.done[d.done]=!S.done[d.done];save();closeSheet();toast(S.done[d.done]?"Nice. Next one's ready.":"Back on the list");render()}
+  else if(d.done){S.done[d.done]=!S.done[d.done];if(S.done[d.done])delete S.ll[d.done];save();closeSheet();toast(S.done[d.done]?"Nice. Next one's ready.":"Back on the list");render()}
   else if(d.skip){S.wants[d.skip]=0;save();toast("Skipped for today");render()}
   else if(d.want!=null){const id=selectedId;S.wants[id]=+d.want;if(!+d.want)delete S.done[id];save();openSheet(id);render()}
   else if(d.here){S.loc={mode:"at",id:d.here};if(gpsWatch){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null}save();closeSheet();toast("Got it, planning from here");render()}
@@ -661,7 +705,9 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset.mi!=null){const m=S.members[+t.dataset.mi];if(!m)return;if(t.dataset.f==="cm")m.cm=+t.value||0;else m.name=t.value;save();if(t.dataset.f==="cm")clearTimeout(window._rt),window._rt=setTimeout(()=>{renderNow();renderRides();renderMap();document.querySelectorAll(".member .fit").forEach((f,i)=>{});},400)}
   if(t.id==="notesTxt"){S.notes=t.value;save()}});
-document.addEventListener("change",e=>{if(e.target.dataset.mi!=null)renderUs()});
+document.addEventListener("change",e=>{if(e.target.dataset.mi!=null)renderUs();
+  if(e.target.dataset.llt){const [h,m]=e.target.value.split(":").map(Number);if(isNaN(h))return;const start=h*60+m;S.ll[e.target.dataset.llt]={start,end:start+60};save();toast("Window "+hm(start)+" to "+hm(start+60));openSheet(e.target.dataset.llt);render()}});
+document.addEventListener("click",e=>{const t=e.target.closest("[data-llclear]");if(!t)return;delete S.ll[t.dataset.llclear];save();openSheet(t.dataset.llclear);render()});
 $("#addMember").onclick=()=>{S.members.push({name:"",cm:0});save();renderUs();const inp=document.querySelector(`[data-mi="${S.members.length-1}"][data-f="name"]`);if(inp)inp.focus()};
 $("#swFit").onclick=()=>{S.fitOnly=!S.fitOnly;save();render()};
 $("#sheetbg").onclick=closeSheet;

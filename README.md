@@ -52,10 +52,23 @@ Height minimums are the posted values as of late 2026: Barnstormer 89 cm, Tomorr
 Speedway 81 cm (137 cm to drive alone), Seven Dwarfs 97 cm, Big Thunder and Tiana's 102 cm,
 Space Mountain 112 cm, TRON 122 cm. If a child is within a centimetre, check the sign.
 
+## Lightning Lane and shows
+
+In a ride's detail sheet, type the start time of a Multi Pass window you booked. The planner
+then recommends that ride as soon as the window is open, holds it until then, and never
+suggests a ride you could not finish before the window closes. Mark a parade or the fireworks
+as a want and the same rule applies to its start time. When nothing on the list fits before
+the next window or show, the Now tab says where to be, by when, and how much spare time you have.
+
 ## Replay test
 
 `sim/simulate.py` builds a synthetic two-week wait dataset (no public source offers real
-history), replays a 12-ride list through the app's scoring, a pre-planned clockwise route and
-a random order from 140 random starts, and `sim/build_report.py` turns the results into
-`sim/report.html`. The replay is why a walking minute counts eight times a queue minute in the
-scoring: the plain sum sent families criss-crossing the park for marginal wait savings.
+history) and replays a 12-ride list plus the parade and fireworks through the app's scoring, a
+pre-planned clockwise route and a random order, each with and without Multi Pass, from 140
+random starts. `sim/build_report.py` turns the results into `sim/report.html`.
+
+Findings that shaped the app: a walking minute weighs eight queue minutes and the blend is
+40% wait, 60% walking (finish time is flat across blends, walking is not); with Multi Pass a
+good pre-planned route finishes about as fast as the recommender, which instead saves a quarter
+hour of queuing and walking; what matters most is arriving at opening, then Multi Pass booked
+for the three biggest savings with windows about 30 minutes apart.
