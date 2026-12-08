@@ -4,7 +4,12 @@ A phone-first planner for a day at Magic Kingdom. One HTML file, no build step.
 
 Vibe-coded by ALR.
 
-## Run it
+## Use it
+
+Hosted at https://alraventos.github.io/kingdom-day/ (HTTPS, so GPS works).
+Open it on the phone and use Share -> Add to Home Screen.
+
+## Run it locally
 
 ```bash
 python3 serve.py
