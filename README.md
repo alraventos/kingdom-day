@@ -72,3 +72,20 @@ Findings that shaped the app: a walking minute weighs eight queue minutes and th
 good pre-planned route finishes about as fast as the recommender, which instead saves a quarter
 hour of queuing and walking; what matters most is arriving at opening, then Multi Pass booked
 for the three biggest savings with windows about 30 minutes apart.
+
+## Princess day replay (21 December)
+
+`sim/princess.py` replays the toddler list from the Princess day preset (12 attractions, Cinderella and Belle as musts, the 3 pm parade and the 4 pm castle show as commitments) on the 14 synthetic days scaled to Christmas-week crowds (waits x1.35, princess meets up to 75 min), arriving at the gate at 9:00, 9:30 or 10:00. Results in `sim/princess.json`.
+
+| Per visit, 140 runs each | App | Written plan | Random | App + Multi Pass | Plan + Multi Pass | Random + Multi Pass |
+|---|---|---|---|---|---|---|
+| Finish the list (from the gate) | 10 h 14 | 10 h 04 | 10 h 32 | 4 h 55 | 4 h 58 | 5 h 18 |
+| Walking, queuing, riding | 8 h 38 | 8 h 37 | 9 h 00 | 4 h 48 | 5 h 03 | 5 h 01 |
+| Idle | 96 min | 87 min | 93 min | 8 min | 0 min | 18 min |
+| Walking | 3.4 km | 3.7 km | 4.1 km | 4.0 km | 4.3 km | 4.4 km |
+| In queues | 399 min | 393 min | 412 min | 160 min | 171 min | 168 min |
+| Shows missed | 0% | 0% | 0% | 0% | 11% | 9% |
+
+- Without Multi Pass the written plan finishes 6 min earlier than the app at the median and wins 60% of days: with every queue long, order barely matters and the plan's rope-drop Peter Pan is the right first move anyway.
+- With Multi Pass the app finishes 8 min earlier at the median, wins 66% of days, walks 0.4 km less and never misses the parade; the plan misses a show on 11% of days because it sticks to its order.
+- Multi Pass itself is worth about 5 hours on this list: all twelve entries sell it, and the three princess meets are the longest standby queues of the day.

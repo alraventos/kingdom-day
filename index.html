@@ -138,6 +138,7 @@ p{margin:0}
 .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;margin:0 -2px}
 .chips::-webkit-scrollbar{display:none}
+#presets{padding-bottom:2px}.chip.preset{background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,214,236,.55));border-color:rgba(214,120,170,.35)}.chip.preset.on{background:var(--ink);color:#fff}
 
 /* shows strip */
 .strip{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
@@ -264,6 +265,7 @@ nav button{position:relative}
 
   <!-- RIDES -->
   <section class="tab" id="tab-rides">
+    <div class="chips" id="presets"></div>
     <div class="chips" id="filters"></div>
     <div id="ridelist"></div>
   </section>
@@ -581,8 +583,21 @@ function renderNow(){
 }
 function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
 
+/* one-tap lists. ids: attractions from KNOWN, shows from the live feed. 2 = must, 1 = want. Vibe-coded by ALR. */
+const PRESETS=[{key:"princess",label:"\u2726 Princess day (little one)",fitOnly:true,
+  wants:{"cf4b2ba4-3626-4de7-9d07-abe8a65b1665":2,"e76c93df-31af-49a5-8e2f-752c76c937c9":2,"86a41273-5f15-4b54-93b6-829f140e5161":1,"273ddb8d-e7b5-4e34-8657-1113f49262a5":1,
+    "3cba0cb4-e2a6-402c-93ee-c11ffcb127ef":1,"012a211b-4c91-451c-8a0e-5e3ab398eda8":1,"0d94ad60-72f0-4551-83a6-ebaecdd89737":1,"890fa430-89c0-4a3f-96c9-11597888005e":1,
+    "f5aad2d4-a419-4384-bd9a-42f86385c750":1,"96455de6-f4f1-403c-9391-bf8396979149":1,"40737d3d-0ff6-4a9e-a050-beb87bf90120":1,"ffcfeaa2-1416-4920-a1ed-543c1a1695c4":1,
+    "ee56b2f3-fd49-4a29-ae1a-2d321549a633":2,"4c31b3ad-5dc9-437f-ac1a-0fdff36a2818":1,"22b78ed9-a692-47cb-b6a4-6d1224ff67e3":1},
+  toast:"Cinderella, Belle and 13 more added. Tap again to take them off."}];
+function presetOn(p){return Object.keys(p.wants).every(id=>S.wants[id]>0)}
+function applyPreset(key){const p=PRESETS.find(x=>x.key===key);if(!p)return;
+  if(presetOn(p)){for(const id in p.wants){delete S.wants[id];delete S.done[id];delete S.ll[id]}toast("List cleared")}
+  else{for(const id in p.wants)if(!(S.wants[id]>0))S.wants[id]=p.wants[id];if(p.fitOnly)S.fitOnly=true;S.filter="want";toast(p.toast)}
+  save();render()}
 const FILTERS=[["all","Everything"],["want","My list"],["open","Open now"],["fits","Fits everyone"],["thrill","Thrills"],["calm","Calm & shows"],["meet","Characters"]];
 function renderRides(){
+  $("#presets").innerHTML=PRESETS.map(p=>`<button class="chip preset ${presetOn(p)?"on":""}" data-preset="${p.key}">${p.label}</button>`).join("");
   $("#filters").innerHTML=FILTERS.map(([k,l])=>`<button class="chip ${S.filter===k?"on":""}" data-filter="${k}">${l}</button>`).join("");
   const list=Object.values(ATT).filter(a=>{
     switch(S.filter){case"want":return S.wants[a.id]>0;case"open":return statusOf(a.id)==="OPERATING";case"fits":return !tooShort(a).length;case"thrill":return a.kind==="thrill";case"calm":return a.kind==="show"||a.kind==="gentle"||a.kind==="play"||a.kind==="transit";case"meet":return a.kind==="meet";default:return true}
@@ -689,7 +704,7 @@ function startGps(){
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-tab],[data-go],[data-open],[data-done],[data-skip],[data-want],[data-here],[data-land],[data-filter],[data-rm],[data-chk],[data-pace]");
+  const t=e.target.closest("[data-tab],[data-go],[data-open],[data-done],[data-skip],[data-want],[data-here],[data-land],[data-filter],[data-rm],[data-chk],[data-pace],[data-preset]");
   if(!t)return;const d=t.dataset;
   if(d.tab||d.go){showTab(d.tab||d.go)}
   else if(d.open){openSheet(d.open)}
@@ -699,6 +714,7 @@ document.addEventListener("click",e=>{
   else if(d.here){S.loc={mode:"at",id:d.here};if(gpsWatch){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null}save();closeSheet();toast("Got it, planning from here");render()}
   else if(d.land){S.loc={mode:"manual",land:d.land};if(gpsWatch){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null}save();closeSheet();render()}
   else if(d.filter){S.filter=d.filter;save();renderRides()}
+  else if(d.preset){applyPreset(d.preset)}
   else if(d.rm){S.members.splice(+d.rm,1);save();render()}
   else if(d.chk){S.checks[d.chk]=!S.checks[d.chk];save();renderUs()}
   else if(d.pace){S.pace=+d.pace;save();render()}
