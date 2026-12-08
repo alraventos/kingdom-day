@@ -10,6 +10,19 @@ Hosted at https://alraventos.github.io/kingdom-day/ (HTTPS, so GPS works).
 Open it on the phone and use Share -> Add to Home Screen.
 The first time it opens, a short walkthrough steps through each tab and points at what it is explaining; skip it, or tick "Don't show again". The Us tab has a "Show the tour" button to replay it.
 
+## Screenshots
+
+Replaying 7 December with the Princess day list, a 92 cm little one and a nap at 13:15.
+
+<p>
+<img src="docs/shots/now.jpg" width="145" alt="Now tab: the next pick with wait, walk and ride time, then ranked alternates">
+<img src="docs/shots/rides.jpg" width="145" alt="Rides tab: one-tap lists, filters, wait coins and the want/must pick circle">
+<img src="docs/shots/plan.jpg" width="145" alt="Plan tab: arrival, crowd and Multi Pass settings, bookings to make, then the timed day">
+<img src="docs/shots/map.jpg" width="145" alt="Map tab: lands, paths, top picks numbered and the dashed route to the next one">
+<img src="docs/shots/us.jpg" width="145" alt="Us tab: riders and heights, fit switch, walking pace and the nap window">
+<img src="docs/shots/tour.jpg" width="145" alt="The first-open walkthrough spotlighting the Now card">
+</p>
+
 ## Run it locally
 
 ```bash
@@ -23,17 +36,21 @@ You can also just open `index.html` directly in a browser.
 
 ## What it does
 
-- **Now**: the single best thing to do next, given where you are, the live standby waits,
-  how far it is, and who in your party is tall enough. Three alternates below it, then
-  your must-dos that are currently a bad deal, today's parade and show times, and every
-  Lightning Lane return time that is open right now.
-- **Rides**: every attraction by land with live waits, posted minimum heights in cm,
-  Lightning Lane status, and who in your party is too short. Tap one for details and to mark
-  it Want, Must, Done, or "I'm here".
-- **Map**: dots coloured by wait, bigger when on your list, with your position.
-  Tap a dot to open it.
-- **Us**: party names and heights, the "only rides everyone fits" switch, walking pace,
-  notes, a leaving-the-hotel checklist and practical tips.
+- **Now**: the single best thing to do next, given where you stand, the live standby waits,
+  the walk along the park's paths, held Lightning Lane windows, wanted shows, the nap and who
+  is tall enough. Ranked alternates below it, then today's shows and every Lightning Lane
+  return time open right now. Tap Done and it plans on from that ride.
+- **Rides**: every attraction by land with a wait coin, posted minimum heights in cm and
+  Lightning Lane status. One-tap lists such as Princess day, filters for your list, what is
+  open and what fits everyone. Tap the circle once for want, twice for must; tap the name for
+  details, to mark it done or to type a Lightning Lane window.
+- **Plan**: a timed day built from your picks, with the Multi Pass bookings to make and when
+  to rebook. See the Plan tab section below.
+- **Map**: the lands, the paths and the castle hub, dots coloured by wait, your top picks
+  numbered and a dashed line along the way to the next one. Tap a dot to open it or to say
+  you are standing there.
+- **Us**: party names and heights, the "only rides everyone fits" switch, walking pace, the
+  nap window, notes, a leaving-the-hotel checklist and practical tips.
 
 Wait times come from the public ThemeParks.wiki API and refresh every two minutes
 (the ring at the top right shows the countdown, tap it to refresh now). Everything you
