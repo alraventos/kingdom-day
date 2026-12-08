@@ -89,3 +89,21 @@ for the three biggest savings with windows about 30 minutes apart.
 - Without Multi Pass the written plan finishes 6 min earlier than the app at the median and wins 60% of days: with every queue long, order barely matters and the plan's rope-drop Peter Pan is the right first move anyway.
 - With Multi Pass the app finishes 8 min earlier at the median, wins 66% of days, walks 0.4 km less and never misses the parade; the plan misses a show on 11% of days because it sticks to its order.
 - Multi Pass itself is worth about 5 hours on this list: all twelve entries sell it, and the three princess meets are the longest standby queues of the day.
+
+## Nap replay (21 December, leaving Davenport at 8:00)
+
+`sim/nap.py` adds the toddler's nap to the princess replay. Tap-in at 9:15 (about 35 min drive plus car park, tram, security and monorail), asleep by 13:15 after a seven-hour awake window. Multi Pass windows are never booked into the nap or on top of a show. Results in `sim/nap.json`.
+
+| Multi Pass, tap in 9:15, 140 runs | No nap | Stroller nap 13:15 to 14:45 | Apartment nap 13:00 to 16:30 |
+|---|---|---|---|
+| List done by, app | 14:23 | 17:11 | 17:52 |
+| List done by, written plan | 14:18 | 17:46 | 17:48 |
+| App ahead of plan, median | 7 min, 64% of days | 22 min, 86% of days | 8 min, 57% of days |
+| On your feet or queuing, app / plan | 4.8 h / 5.0 h | 4.6 h / 5.1 h | 4.6 h / 4.8 h |
+| Walking, app / plan | 4.0 / 4.4 km | 3.4 / 3.7 km | 4.0 / 4.5 km |
+| Parade and castle show | seen | seen | lost (Frozen show at 18:15 instead) |
+
+- A stroller nap in the park costs about 2 h 50 of list time against no nap, but keeps the parade and the castle show and ends the list by 17:11 on an average day, which leaves the evening free.
+- Driving back to the apartment costs 3 h 30, loses both afternoon shows and gets the list done 40 minutes later than the stroller nap; it gains a proper bed.
+- Tapping in at 9:00 instead of 9:15 only moves the stroller-nap finish from 17:11 to 17:05: the nap and the parade absorb the slack, so leaving Davenport at 8:00 is fine.
+- With a nap in the day the app's edge over the written plan grows to 22 minutes (86% of days), because it refills the short gaps before the nap and between the shows that a fixed order wastes.
