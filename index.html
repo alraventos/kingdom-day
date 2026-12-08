@@ -229,6 +229,10 @@ textarea{width:100%;min-height:90px;border:1px solid var(--edge);background:rgba
 
 /* tab bar */
 nav{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:0 14px calc(var(--sab) + 10px)}
+#demobar{position:fixed;left:0;right:0;bottom:calc(var(--sab) + 84px);z-index:11;padding:0 14px}#demobar .bar{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:22px}
+#demobar .t{display:flex;flex-direction:column;min-width:62px}#demobar .t b{font-size:15px;line-height:1.1}#demobar .t span{font-size:10px;color:var(--ink-2);white-space:nowrap}#demobar input{flex:1;min-width:60px;accent-color:var(--ink)}
+#demobar button{width:34px;height:34px;flex:none;border-radius:50%;background:var(--ink);color:#fff;font-size:12px}#demobar .chip{padding:6px 10px;font-size:12px;text-decoration:none;color:var(--ink)}
+body.demo main{padding-bottom:calc(var(--sab) + 160px)}
 nav .bar{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);padding:6px;border-radius:28px}
 nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 7px;border-radius:22px;font-size:11px;font-weight:600;color:var(--ink-2);transition:background .2s}
 nav button svg{width:22px;height:22px}
@@ -304,6 +308,7 @@ nav button{position:relative}
   </section>
 </main>
 
+<div id="demobar" hidden><div class="glass bar"><button id="demoPlay" aria-label="Play">▶</button><div class="t"><b id="demoClock"></b><span>Replay 7 Dec · test data</span></div><input id="demoRange" type="range" min="540" max="1320" step="5" aria-label="Time of day"><a href="./" class="chip">Exit</a></div></div>
 <nav><div class="glass bar">
   <button data-tab="now" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>Now</button>
   <button data-tab="rides"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h16"/><path d="M6 17V9l6-5 6 5v8"/><path d="M10 17v-4h4v4"/></svg>Rides<span class="badge" id="wantBadge" hidden></span></button>
@@ -388,10 +393,15 @@ const TIPS=[
 ];
 
 /* ---------- state ---------- */
+/* demo mode: ?demo=1&t=9:05 replays 7 Dec 2026 from the two-week test dataset (sim/demo.json, synthetic waits). Vibe-coded by ALR. */
+const DEMO_Q=new URLSearchParams(location.search);
+const DEMO=DEMO_Q.has("demo")?{day:"2026-12-07",t:(()=>{const [h,m]=(DEMO_Q.get("t")||"9:05").split(":").map(Number);return (h||9)*60+(m||0)})(),data:null,playing:false,timer:null}:null;
+const KEY=DEMO?"kd1-demo":"kd1";
+function nowMs(){return DEMO?Date.UTC(2026,11,7,0,0)+(DEMO.t+300)*60000:Date.now()}
 const DEF={members:[{name:"Me",cm:175},{name:"",cm:165}],wants:{},done:{},ll:{},fitOnly:true,pace:78,loc:{mode:"manual",land:"main"},notes:"",checks:{},filter:"all",nap:{start:null,end:null}};
 let S=load();
-function load(){try{const s=JSON.parse(localStorage.getItem("kd1"));const o=s?Object.assign({},DEF,s):structuredClone(DEF);o.ll=o.ll||{};return o}catch(e){return structuredClone(DEF)}}
-function save(){try{localStorage.setItem("kd1",JSON.stringify(S))}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));const o=s?Object.assign({},DEF,s):structuredClone(DEF);o.ll=o.ll||{};return o}catch(e){return structuredClone(DEF)}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let LIVE={}, SCHED=null, lastFetch=0, fetching=false, fetchErr=null, gps=null, gpsWatch=null, selectedId=null, tab="now";
 const REFRESH=120;
 /* Scoring weights. A walking minute is worth WALK_WEIGHT queue minutes at a 50/50 blend; WALK_ALPHA is the
@@ -408,9 +418,9 @@ function walkMin(from,to){if(!from||!to)return null;return Math.max(1,Math.round
 const TZ="America/New_York";
 function fmtT(iso){const d=new Date(iso);return d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit",timeZone:TZ})}
 function fmtNow(ms){return new Date(ms).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",timeZone:TZ})}
-function minsUntil(iso){return Math.round((new Date(iso)-Date.now())/60000)}
+function minsUntil(iso){return Math.round((new Date(iso)-nowMs())/60000)}
 /* minutes since midnight in park time, for the Lightning Lane windows the user types in */
-function parkMinutesNow(){const p=new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"numeric",hour12:false,timeZone:TZ}).formatToParts(new Date());const h=+p.find(x=>x.type==="hour").value%24,m=+p.find(x=>x.type==="minute").value;return h*60+m}
+function parkMinutesNow(){const p=new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"numeric",hour12:false,timeZone:TZ}).formatToParts(new Date(nowMs()));const h=+p.find(x=>x.type==="hour").value%24,m=+p.find(x=>x.type==="minute").value;return h*60+m}
 function hm(mins){const h=Math.floor(((mins%1440)+1440)%1440/60),m=((mins%60)+60)%60;const d=new Date();d.setHours(h,m,0,0);return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}
 function isoToParkMins(iso){const p=new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"numeric",hour12:false,timeZone:TZ}).formatToParts(new Date(iso));return (+p.find(x=>x.type==="hour").value%24)*60+(+p.find(x=>x.type==="minute").value)}
 /* a held Lightning Lane window: {start,end} in park minutes */
@@ -424,8 +434,9 @@ function commitments(){
   const now=parkMinutesNow();const out=[];
   for(const [id,b] of Object.entries(S.ll)){const a=ATT[id];if(!a||S.done[id])continue;if(b.end<now-5)continue;out.push({kind:"ll",id,name:a.name,due:b.end,start:b.start,pos:a,label:"your Lightning Lane window"})}
   for(const d of Object.values(LIVE)){
-    if(d.entityType!=="SHOW"||!(S.wants[d.id]>0)||!d.showtimes||!d.showtimes.length)continue;
-    const nxt=d.showtimes.map(s=>isoToParkMins(s.startTime)).filter(m=>m>=now-5).sort((a,b)=>a-b)[0];if(nxt==null)continue;
+    if(d.entityType!=="SHOW"||!(S.wants[d.id]>0)||!d.showtimes||!d.showtimes.length||(ATT[d.id]&&ATT[d.id].kind==="meet"))continue;
+    const times=d.showtimes.map(s=>isoToParkMins(s.startTime)).filter(m=>m>=now-5).sort((a,b)=>a-b);if(!times.length)continue;
+    const nxt=times[times.length-1]; /* a show with several performances left only commits us to the last one; earlier ones are chances, shown in the strip */
     const pos=d.location?{lat:d.location.latitude,lon:d.location.longitude}:null;const early=/parade|fireworks|happily|starlight/i.test(d.name)?15:5;
     out.push({kind:"show",id:d.id,name:d.name,due:nxt-early,start:nxt,pos,label:"the show"})
   }
@@ -466,6 +477,7 @@ function tooShort(a){if(!a.minIn)return[];const min=cm(a.minIn);return riders().
 /* ---------- data fetch ---------- */
 async function fetchAll(force){
   if(fetching)return;fetching=true;$("#ring").classList.add("busy");
+  if(DEMO){try{await demoLoad()}catch(e){fetchErr=e}fetching=false;$("#ring").classList.remove("busy");render();return}
   try{
     const [live,ch]=await Promise.all([fetch(API+"/live",{cache:"no-store"}).then(r=>r.json()),Object.keys(ATT).length?null:fetch(API+"/children").then(r=>r.json())]);
     if(ch)for(const c of ch.children)if(c.entityType==="ATTRACTION"||c.entityType==="SHOW")ensureAtt(c);
@@ -521,7 +533,7 @@ function nextCommitmentCard(){
 function upcomingShows(){
   const me=myPos();const list=[];
   for(const d of Object.values(LIVE)){
-    if(d.entityType!=="SHOW"||!d.showtimes||!d.showtimes.length)continue;
+    if(d.entityType!=="SHOW"||!d.showtimes||!d.showtimes.length||(ATT[d.id]&&ATT[d.id].kind==="meet"))continue;
     for(const s of d.showtimes){const m=minsUntil(s.startTime);if(m<-5||m>24*60)continue;list.push({id:d.id,name:d.name,start:s.startTime,mins:m,walk:walkMin(me,ATT[d.id]||(d.location?{lat:d.location.latitude,lon:d.location.longitude}:null)),want:S.wants[d.id]||0});break}
   }
   list.sort((x,y)=>x.mins-y.mins);return list;
@@ -529,10 +541,44 @@ function upcomingShows(){
 
 /* ---------- render ---------- */
 function render(){renderHeader();renderNow();renderRides();renderMap();renderUs();const n=Object.values(S.wants).filter(x=>x>0).length;const b=$("#wantBadge");b.hidden=!n;b.textContent=n}
+/* ---------- demo replay ---------- */
+async function demoLoad(){
+  if(!DEMO.data){
+    const D=DEMO.data=await fetch("sim/demo.json",{cache:"no-store"}).then(r=>r.json());
+    for(const c of D.children)ensureAtt(c);
+    const iso=x=>`${D.day}T${x}:00-05:00`;
+    SCHED={schedule:[{date:D.day,type:"OPERATING",openingTime:iso(D.open),closingTime:iso(D.close)},{date:D.day,type:"TICKETED_EVENT",openingTime:iso(D.early),closingTime:iso(D.open)}]};
+    if(!localStorage.getItem(KEY)){ /* a ready-made family so every feature has something to show */
+      S=structuredClone(DEF);S.members=[{name:"Me",cm:175},{name:"Partner",cm:165},{name:"Little one",cm:92}];
+      for(const id in PRESETS[0].wants)S.wants[id]=PRESETS[0].wants[id];S.fitOnly=true;S.filter="want";
+      S.nap={start:13*60+15,end:14*60+45};S.loc={mode:"manual",land:"main"};
+      S.ll={"86a41273-5f15-4b54-93b6-829f140e5161":{start:600,end:660},"cf4b2ba4-3626-4de7-9d07-abe8a65b1665":{start:630,end:690},"e76c93df-31af-49a5-8e2f-752c76c937c9":{start:660,end:720}};
+      S.notes="Replay of 7 Dec from the two-week test dataset (synthetic waits). Drag the clock at the bottom, mark rides done, move yourself on the map.";save()}
+  }
+  demoBuild();lastFetch=Date.now();fetchErr=null;
+}
+function demoIso(x){const m=typeof x==="number"?x:(+x.slice(0,2))*60+(+x.slice(3,5));return `${DEMO.data.day}T${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}:00-05:00`}
+function demoBuild(){
+  const D=DEMO.data;if(!D)return;const t=DEMO.t;const i=Math.min(D.slots.length-1,Math.max(0,Math.floor((t-D.slots[0])/5)));const openNow=t>=540&&t<1320;
+  LIVE={};
+  for(const [id,rec] of Object.entries(D.rides)){const a=ATT[id];const st=openNow?rec.s[i]:"CLOSED";const w=rec.w[i];const q={};
+    if(st==="OPERATING"&&w!=null)q.STANDBY={waitTime:w};
+    if(openNow&&a&&D.ll.includes(id)){const pop=(0.4+2.3*Math.pow(a.typ/70,1.5))*(D.dayf>1.1?1.1:1);const s5=Math.ceil(Math.max(t+10,540+(t-420)*pop)/5)*5;if(s5<=1260)q.RETURN_TIME={state:"AVAILABLE",returnStart:demoIso(s5),returnEnd:demoIso(s5+60)}}
+    LIVE[id]={id,name:a?a.name:id,entityType:"ATTRACTION",status:st,queue:q,lastUpdated:new Date(nowMs()).toISOString()}}
+  for(const [id,sh] of Object.entries(D.shows))LIVE[id]={id,name:sh.name,entityType:"SHOW",status:"OPERATING",showtimes:sh.times.map(x=>({type:"Performance Time",startTime:demoIso(x),endTime:demoIso(x)}))};
+}
+function demoInit(){
+  document.body.classList.add("demo");$("#demobar").hidden=false;const r=$("#demoRange"),ck=$("#demoClock"),pl=$("#demoPlay");
+  const upd=()=>{ck.textContent=hm(DEMO.t);r.value=DEMO.t;demoBuild();render()};
+  r.value=DEMO.t;ck.textContent=hm(DEMO.t);
+  r.oninput=()=>{DEMO.t=+r.value;ck.textContent=hm(DEMO.t)};r.onchange=()=>{DEMO.t=+r.value;upd()};
+  pl.onclick=()=>{DEMO.playing=!DEMO.playing;pl.textContent=DEMO.playing?"❚❚":"▶";pl.setAttribute("aria-label",DEMO.playing?"Pause":"Play");
+    if(DEMO.playing)DEMO.timer=setInterval(()=>{DEMO.t=Math.min(1320,DEMO.t+5);upd();if(DEMO.t>=1320)pl.click()},700);else clearInterval(DEMO.timer)};
+}
 function renderHeader(){
-  $("#dateline").textContent=new Date().toLocaleDateString([], {weekday:"short",day:"numeric",month:"short",timeZone:TZ})+" · "+fmtNow(Date.now())+" in the park";
+  $("#dateline").textContent=new Date(nowMs()).toLocaleDateString([], {weekday:"short",day:"numeric",month:"short",timeZone:TZ})+" · "+fmtNow(nowMs())+(DEMO?" · replay":" in the park");
   const h=$("#hours");let txt="";
-  if(SCHED&&SCHED.schedule){const today=new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"});const op=SCHED.schedule.find(s=>s.date===today&&s.type==="OPERATING");const ee=SCHED.schedule.find(s=>s.date===today&&s.type==="TICKETED_EVENT"&&s.openingTime<(op?op.openingTime:"z"));
+  if(SCHED&&SCHED.schedule){const today=new Date(nowMs()).toLocaleDateString("en-CA",{timeZone:"America/New_York"});const op=SCHED.schedule.find(s=>s.date===today&&s.type==="OPERATING");const ee=SCHED.schedule.find(s=>s.date===today&&s.type==="TICKETED_EVENT"&&s.openingTime<(op?op.openingTime:"z"));
     if(op)txt=`<b>${fmtT(op.openingTime)} to ${fmtT(op.closingTime)}</b>${ee?"early entry "+fmtT(ee.openingTime):"park hours"}`;}
   if(!txt&&lastFetch)txt="updated "+fmtNow(lastFetch);
   h.innerHTML=txt;
@@ -746,7 +792,7 @@ $("#addMember").onclick=()=>{S.members.push({name:"",cm:0});save();renderUs();co
 $("#swFit").onclick=()=>{S.fitOnly=!S.fitOnly;save();render()};
 $("#sheetbg").onclick=closeSheet;
 $("#refreshBtn").onclick=()=>fetchAll(true);
-$("#resetBtn").onclick=()=>{if(confirm("Clear your party, picks and notes?")){localStorage.removeItem("kd1");S=structuredClone(DEF);save();render();toast("Fresh start")}};
+$("#resetBtn").onclick=()=>{if(confirm("Clear your party, picks and notes?")){localStorage.removeItem(KEY);S=structuredClone(DEF);save();render();toast("Fresh start")}};
 function showTab(name){tab=name;document.querySelectorAll(".tab").forEach(s=>s.classList.toggle("on",s.id==="tab-"+name));document.querySelectorAll("nav [data-tab]").forEach(b=>b.classList.toggle("on",b.dataset.tab===name));window.scrollTo({top:0});if(name==="map")renderMap()}
 let sy=0;$("#sheet").addEventListener("touchstart",e=>{sy=e.touches[0].clientY},{passive:true});$("#sheet").addEventListener("touchend",e=>{if(e.changedTouches[0].clientY-sy>80&&$("#sheet").scrollTop<5)closeSheet()});
 
@@ -757,7 +803,7 @@ setInterval(()=>{if(tab==="now")renderNow()},60000);
 
 /* boot */
 if(S.loc.mode==="gps")startGps();
-render();fetchAll();
+if(DEMO)demoInit();render();fetchAll();
 </script>
 </body>
 </html>

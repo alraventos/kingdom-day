@@ -60,6 +60,10 @@ suggests a ride you could not finish before the window closes. Mark a parade or 
 as a want and the same rule applies to its start time. When nothing on the list fits before
 the next window or show, the Now tab says where to be, by when, and how much spare time you have.
 
+## Demo replay
+
+Open the app with `?demo=1` (locally `http://localhost:8766/?demo=1`, hosted `https://alraventos.github.io/kingdom-day/?demo=1`) to replay 7 December 2026 from the two-week test dataset instead of the live feed: synthetic waits, not a real day's history. A bar above the tabs has a clock slider and a play button; `&t=13:30` opens at that time. The demo comes with a ready-made family (two adults and a 92 cm little one), the Princess day list, a nap from 13:15 to 14:45 and three held Multi Pass windows, kept apart from your real list. Mark rides done, move yourself on the map and drag the clock to see the Now tab change its mind.
+
 ## Nap window
 
 In the Us tab, set when the little one sleeps (for example 13:15 to 14:45). From then on nothing is suggested that would finish after the nap starts, a "Free time" card tells you to wind down when nothing fits, the Now tab shows a "Let her sleep" card with the minutes left and the next commitment while she is asleep, and Lightning Lane return times that fall inside the nap are flagged "in the nap". Tap the × next to the times to clear it. The replay in `sim/nap.py` uses the same rule.
