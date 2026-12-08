@@ -201,6 +201,16 @@ p{margin:0}
 .map .me{fill:var(--act-deep)}
 .pulse{animation:pulse 2.4s ease-out infinite;transform-origin:center;transform-box:fill-box}
 @keyframes pulse{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(3.2)}}
+.map .node.dim circle.c{opacity:.35}.map .node.dim.sel circle.c{opacity:1}
+.map .route{fill:none;stroke:var(--act-deep);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:6 6;animation:march 1.1s linear infinite;pointer-events:none}
+.map .route.soft{stroke:var(--ink-2);stroke-width:1.8;opacity:.7}
+@keyframes march{to{stroke-dashoffset:-24}}
+.map .route-l{fill:var(--act-deep);font-size:10px;font-weight:700;paint-order:stroke;stroke:rgba(255,255,255,.9);stroke-width:3px}
+.map .halo{fill:none;stroke:var(--act-deep);stroke-width:2;opacity:.9;animation:halo 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center;pointer-events:none}
+@keyframes halo{0%{transform:scale(.7);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+.map .rk{fill:#fff;stroke:var(--ink);stroke-width:1.2}.map .rk-t{fill:var(--ink);font-size:8px;font-weight:700}
+.map .node.next circle.c{stroke:var(--act-deep);stroke-width:2.5}
+.legend i.ln{width:16px;height:0;border-top:2px dashed var(--act-deep);border-radius:0;vertical-align:3px}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin:10px 6px 0}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 
@@ -278,8 +288,8 @@ nav button{position:relative}
   <!-- MAP -->
   <section class="tab" id="tab-map">
     <div class="glass mapwrap"><svg class="map" id="map" viewBox="0 0 360 300" role="img" aria-label="Map of Magic Kingdom attractions"></svg></div>
-    <div class="legend"><span><i style="background:var(--short)"></i>under 20 min</span><span><i style="background:var(--mid)"></i>20 to 45</span><span><i style="background:var(--long)"></i>over 45</span><span><i style="background:var(--off)"></i>closed</span><span><i style="background:var(--act-deep)"></i>you</span></div>
-    <p class="tiny muted" style="margin:10px 6px 0">Tap a dot for details, or to say you're standing there.</p>
+    <div class="legend"><span><i style="background:var(--short)"></i>under 20 min</span><span><i style="background:var(--mid)"></i>20 to 45</span><span><i style="background:var(--long)"></i>over 45</span><span><i style="background:var(--off)"></i>closed</span><span><i style="background:var(--act-deep)"></i>you</span><span><i class="ln"></i>way to your next pick</span></div>
+    <p class="tiny muted" style="margin:10px 6px 0">Numbers are your top picks right now, in order. The line follows the park's paths through the castle hub. Tap a dot for details, or to say you're standing there.</p>
   </section>
 
   <!-- US -->
@@ -402,7 +412,7 @@ const DEF={members:[{name:"Me",cm:175},{name:"",cm:165}],wants:{},done:{},ll:{},
 let S=load();
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));const o=s?Object.assign({},DEF,s):structuredClone(DEF);o.ll=o.ll||{};return o}catch(e){return structuredClone(DEF)}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-let LIVE={}, SCHED=null, lastFetch=0, fetching=false, fetchErr=null, gps=null, gpsWatch=null, selectedId=null, tab="now";
+let LIVE={}, SHOWPOS={}, SCHED=null, lastFetch=0, fetching=false, fetchErr=null, gps=null, gpsWatch=null, selectedId=null, tab="now";
 const REFRESH=120;
 /* Scoring weights. A walking minute is worth WALK_WEIGHT queue minutes at a 50/50 blend; WALK_ALPHA is the
    wait share of the blend (0.4 = 40% wait, 60% walking). The two-week replay in sim/ showed time to finish
@@ -437,7 +447,7 @@ function commitments(){
     if(d.entityType!=="SHOW"||!(S.wants[d.id]>0)||!d.showtimes||!d.showtimes.length||(ATT[d.id]&&ATT[d.id].kind==="meet"))continue;
     const times=d.showtimes.map(s=>isoToParkMins(s.startTime)).filter(m=>m>=now-5).sort((a,b)=>a-b);if(!times.length)continue;
     const nxt=times[times.length-1]; /* a show with several performances left only commits us to the last one; earlier ones are chances, shown in the strip */
-    const pos=d.location?{lat:d.location.latitude,lon:d.location.longitude}:null;const early=/parade|fireworks|happily|starlight/i.test(d.name)?15:5;
+    const pos=d.location?{lat:d.location.latitude,lon:d.location.longitude}:(SHOWPOS[d.id]||null);const early=/parade|fireworks|happily|starlight/i.test(d.name)?15:5;
     out.push({kind:"show",id:d.id,name:d.name,due:nxt-early,start:nxt,pos,label:"the show"})
   }
   const n=napWin();if(n&&now<n.start)out.push({kind:"nap",id:"nap",name:"Nap time",due:n.start,start:n.start,end:n.end,pos:null,label:"the nap"});
@@ -452,6 +462,7 @@ function posLabel(){if(S.loc.mode==="gps")return gps?"Using your phone's locatio
 const ATT={};
 function ensureAtt(d){
   if(SKIP.has(d.id))return null;
+  if(d.entityType==="SHOW"&&d.location)SHOWPOS[d.id]={lat:d.location.latitude,lon:d.location.longitude}; /* the live feed never carries a show's spot, the children list does */
   let a=ATT[d.id];
   if(!a){
     const k=KNOWN[d.id];
@@ -484,8 +495,8 @@ async function fetchAll(force){
     LIVE={};for(const d of live.liveData){LIVE[d.id]=d;if(d.entityType==="ATTRACTION"||(d.entityType==="SHOW"&&d.queue&&d.queue.STANDBY))ensureAtt(d)}
     if(!SCHED||force)SCHED=await fetch(API+"/schedule").then(r=>r.json()).catch(()=>SCHED);
     lastFetch=Date.now();fetchErr=null;
-    try{localStorage.setItem("kd1-cache",JSON.stringify({LIVE,ATT,SCHED,lastFetch}))}catch(e){}
-  }catch(e){fetchErr=e;if(!lastFetch){try{const c=JSON.parse(localStorage.getItem("kd1-cache"));if(c){LIVE=c.LIVE;Object.assign(ATT,c.ATT);SCHED=c.SCHED;lastFetch=c.lastFetch}}catch(x){}}}
+    try{localStorage.setItem("kd1-cache",JSON.stringify({LIVE,ATT,SHOWPOS,SCHED,lastFetch}))}catch(e){}
+  }catch(e){fetchErr=e;if(!lastFetch){try{const c=JSON.parse(localStorage.getItem("kd1-cache"));if(c){LIVE=c.LIVE;Object.assign(ATT,c.ATT);Object.assign(SHOWPOS,c.SHOWPOS||{});SCHED=c.SCHED;lastFetch=c.lastFetch}}catch(x){}}}
   fetching=false;$("#ring").classList.remove("busy");render();
 }
 
@@ -534,7 +545,7 @@ function upcomingShows(){
   const me=myPos();const list=[];
   for(const d of Object.values(LIVE)){
     if(d.entityType!=="SHOW"||!d.showtimes||!d.showtimes.length||(ATT[d.id]&&ATT[d.id].kind==="meet"))continue;
-    for(const s of d.showtimes){const m=minsUntil(s.startTime);if(m<-5||m>24*60)continue;list.push({id:d.id,name:d.name,start:s.startTime,mins:m,walk:walkMin(me,ATT[d.id]||(d.location?{lat:d.location.latitude,lon:d.location.longitude}:null)),want:S.wants[d.id]||0});break}
+    for(const s of d.showtimes){const m=minsUntil(s.startTime);if(m<-5||m>24*60)continue;list.push({id:d.id,name:d.name,start:s.startTime,mins:m,walk:walkMin(me,ATT[d.id]||SHOWPOS[d.id]||(d.location?{lat:d.location.latitude,lon:d.location.longitude}:null)),want:S.wants[d.id]||0});break}
   }
   list.sort((x,y)=>x.mins-y.mins);return list;
 }
@@ -686,19 +697,43 @@ function ago(iso){const m=Math.round((Date.now()-new Date(iso))/60000);return m<
 const BB={latMin:28.4158,latMax:28.4222,lonMin:-81.5858,lonMax:-81.5772};
 const LABEL_OFF={main:[0,42],adv:[-10,52],front:[-6,-48],lib:[0,-46],fant:[-36,-54],circus:[0,-50],tomo:[0,56]};
 function proj(p){const x=(p.lon-BB.lonMin)/(BB.lonMax-BB.lonMin)*340+10;const y=(BB.latMax-p.lat)/(BB.latMax-BB.latMin)*280+10;return[x,y]}
+/* the park is a hub and spokes: a route between lands goes through the castle hub unless they touch. Vibe-coded by ALR. */
+const HUB={lat:28.4186,lon:-81.5812};
+const ADJ={main:["hub"],hub:["main","adv","lib","fant","tomo"],adv:["hub","front"],front:["adv","lib"],lib:["hub","front","fant"],fant:["hub","lib","circus","tomo"],circus:["fant","tomo"],tomo:["hub","fant","circus"]};
+function landOf(p){if(p.land&&ADJ[p.land])return p.land;let best="main",bd=1e9;for(const [id,l] of Object.entries(LANDS)){const d=dist(p,l);if(d<bd){bd=d;best=id}}return best}
+function routePoints(a,b){
+  const la=landOf(a),lb=landOf(b);if(la===lb)return [a,b];
+  const prev={[la]:null};const q=[la];
+  while(q.length){const u=q.shift();if(u===lb)break;for(const v of ADJ[u])if(!(v in prev)){prev[v]=u;q.push(v)}}
+  if(!(lb in prev))return [a,b];
+  const path=[];for(let u=lb;u;u=prev[u])path.unshift(u);
+  return [a,...path.slice(1,-1).map(id=>id==="hub"?HUB:LANDS[id]),b];
+}
+function routeSvg(from,to,cls,label){
+  const pts=routePoints(from,to).map(proj);const d=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");
+  const [x1,y1]=pts[pts.length-2],[x2,y2]=pts[pts.length-1];const mx=(x1+x2)/2,my=(y1+y2)/2;
+  return `<path class="route ${cls}" d="${d}" marker-end="url(#arrow)"/>`+(label?`<text class="route-l" x="${mx}" y="${my-6}" text-anchor="middle">${esc(label)}</text>`:"");
+}
 function renderMap(){
-  const svg=$("#map");let s="";
+  const svg=$("#map");let s=`<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--act-deep)"/></marker></defs>`;
   /* soft land washes */
   const washes={fant:"#e7e3f8",circus:"#fbe7ee",tomo:"#dfe8fb",adv:"#e3f3e9",front:"#f7e9d9",lib:"#ece9e2",main:"#f3eef0"};
   for(const [id,l] of Object.entries(LANDS)){const[x,y]=proj(l);s+=`<circle cx="${x}" cy="${y}" r="${id==="main"?34:42}" fill="${washes[id]}" opacity=".8"/>`}
   const[cx,cy]=proj({lat:28.41945,lon:-81.58118});
   s+=`<path d="M${cx-7},${cy+5} l0,-7 l3,-4 l2,4 l2,-7 l2,7 l2,-4 l3,4 l0,7 z" fill="#fff" stroke="#8a91ab" stroke-width="1"/>`;
-  const pts=Object.values(ATT).filter(a=>a.lat);
+  const pts=Object.values(ATT).filter(a=>a.lat);const hasList=Object.values(S.wants).some(x=>x>0);
+  const top=hasList?candidates().slice(0,5):[];const rank={};top.forEach((t,i)=>rank[t.a.id]=i+1);
   for(const a of pts){const[x,y]=proj(a);const w=waitOf(a.id);const st=statusOf(a.id);const col=st!=="OPERATING"?"var(--off)":w<0?"var(--short)":w<20?"var(--short)":w<=45?"var(--mid)":"var(--long)";const want=S.wants[a.id]||0;
-    s+=`<g class="node ${selectedId===a.id?"sel":""} ${S.done[a.id]?"done":""}" data-open="${a.id}"><circle cx="${x}" cy="${y}" r="12" fill="transparent"/><circle class="c" cx="${x}" cy="${y}" r="${want?7:5}" fill="${col}"/>${want===2?`<circle cx="${x}" cy="${y}" r="2" fill="var(--must-ink)"/>`:""}</g>`;
+    s+=`<g class="node ${selectedId===a.id?"sel":""} ${S.done[a.id]?"done":""} ${hasList&&!want?"dim":""} ${rank[a.id]===1?"next":""}" data-open="${a.id}"><circle cx="${x}" cy="${y}" r="12" fill="transparent"/><circle class="c" cx="${x}" cy="${y}" r="${want?7:5}" fill="${col}"/>${want===2?`<circle cx="${x}" cy="${y}" r="2" fill="var(--must-ink)"/>`:""}${rank[a.id]?`<circle class="rk" cx="${x+8}" cy="${y-8}" r="6.5"/><text class="rk-t" x="${x+8}" y="${y-5.3}" text-anchor="middle">${rank[a.id]}</text>`:""}</g>`;
+  }
+  /* the way to the next pick, or to the next commitment when nothing fits */
+  const me=myPos();
+  if(me){
+    if(top.length){const t=top[0];s+=`<circle class="halo" cx="${proj(t.a)[0]}" cy="${proj(t.a)[1]}" r="11"/>`+routeSvg(me,t.a,"",`${t.walk} min`)}
+    else if(hasList){const n=nextCommitmentCard();if(n&&n.c.pos&&n.c.pos.lat)s+=routeSvg(me,n.c.pos,"soft",`${n.walk} min · ${n.c.kind==="ll"?"window":"show"}`)}
   }
   for(const [id,l] of Object.entries(LANDS)){const[x,y]=proj(l);const[dx,dy]=LABEL_OFF[id];s+=`<text class="land-l" x="${Math.min(330,Math.max(30,x+dx))}" y="${y+dy}" text-anchor="middle">${l.name}</text>`}
-  const me=myPos();if(me){const[x,y]=proj(me);s+=`<circle class="me pulse" cx="${x}" cy="${y}" r="7" opacity=".5"/><circle class="me" cx="${x}" cy="${y}" r="6" stroke="#fff" stroke-width="2"/>`}
+  if(me){const[x,y]=proj(me);s+=`<circle class="me pulse" cx="${x}" cy="${y}" r="7" opacity=".5"/><circle class="me" cx="${x}" cy="${y}" r="6" stroke="#fff" stroke-width="2"/>`}
   if(selectedId&&ATT[selectedId]&&ATT[selectedId].lat){const a=ATT[selectedId];const[x,y]=proj(a);s+=`<text x="${x}" y="${y-12}" text-anchor="middle" style="fill:var(--ink);font-size:11px">${esc(a.name.length>26?a.name.slice(0,24)+"…":a.name)}</text>`}
   svg.innerHTML=s;
 }
