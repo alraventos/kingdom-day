@@ -61,7 +61,33 @@ def dist(a, b):
     dLat = toR(b[0] - a[0]); dLon = toR(b[1] - a[1])
     x = math.sin(dLat / 2) ** 2 + math.cos(toR(a[0])) * math.cos(toR(b[0])) * math.sin(dLon / 2) ** 2
     return 2 * R * math.asin(math.sqrt(x))
-def walk_m(a, b): return dist(a, b) * 1.35
+# walking follows the park's hub-and-spoke paths: lands that do not touch are joined through the castle hub
+HUB = (28.4186, -81.5812)
+ADJ = {"main": ["hub"], "hub": ["main", "adv", "lib", "fant", "tomo"], "adv": ["hub", "front"], "front": ["adv", "lib"],
+       "lib": ["hub", "front", "fant"], "fant": ["hub", "lib", "circus", "tomo"], "circus": ["fant", "tomo"], "tomo": ["hub", "fant", "circus"]}
+PATH = 1.2           # paths still wind within a land
+LOC_LAND = {(a["lat"], a["lon"]): a["land"] for a in ATT.values()}
+_land_cache = {}
+def land_of(p):
+    l = LOC_LAND.get(p)
+    if l: return l
+    if p not in _land_cache: _land_cache[p] = min(LANDS, key=lambda k: dist(p, LANDS[k]))
+    return _land_cache[p]
+def _bfs(la, lb):
+    prev = {la: None}; q = [la]
+    while q:
+        u = q.pop(0)
+        if u == lb: break
+        for v in ADJ[u]:
+            if v not in prev: prev[v] = u; q.append(v)
+    path = []; u = lb
+    while u is not None: path.insert(0, u); u = prev[u]
+    return [HUB if x == "hub" else LANDS[x] for x in path[1:-1]]
+ROUTE = {(a, b): _bfs(a, b) for a in LANDS for b in LANDS if a != b}
+def walk_m(a, b):
+    la, lb = land_of(a), land_of(b)
+    pts = [a] + (ROUTE[(la, lb)] if la != lb else []) + [b]
+    return sum(dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1)) * PATH
 def walk_min(a, b): return max(1, round(walk_m(a, b) / PACE))
 def loc(rid): a = ATT[rid]; return (a["lat"], a["lon"])
 
