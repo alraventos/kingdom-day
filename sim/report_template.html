@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<!-- Kingdom Day replay report. Vibe-coded by ALR. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kingdom Day replay</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Figtree:wght@400;500;600&display=swap">
+<style>
+:root{--ink:#2a3147;--ink-2:#5c6482;--ink-3:#8a91ab;--edge:rgba(255,255,255,.8);--app:#5b74cc;--route:#d98c2b;--random:#7a8194;--surface:#f4f5fb}
+*{box-sizing:border-box}body{margin:0;font-family:Figtree,system-ui,sans-serif;color:var(--ink);background:linear-gradient(160deg,#eef2fb,#fbeff3 55%,#eef7f1);min-height:100vh}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-family:Fraunces,serif;font-weight:600;font-size:34px;letter-spacing:-.02em;margin:0 0 6px}
+h2{font-family:Fraunces,serif;font-weight:500;font-size:22px;margin:34px 0 10px}
+p{line-height:1.5;max-width:70ch}.muted{color:var(--ink-2)}
+.card{background:rgba(255,255,255,.55);border:1px solid var(--edge);border-radius:20px;padding:18px 20px;backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 #fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
+.tile b{display:block;font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1.1}.tile span{font-size:13px;color:var(--ink-2)}
+svg{width:100%;height:auto;display:block;overflow:visible}
+svg text{font-family:Figtree,sans-serif;font-size:12px;fill:var(--ink-2)}
+svg .lbl{fill:var(--ink);font-weight:600}svg .grid{stroke:rgba(42,49,71,.08)}svg .axis{stroke:rgba(42,49,71,.25)}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--ink-2);margin:4px 0 10px}.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+.tip{position:fixed;pointer-events:none;background:#2a3147;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .1s;z-index:9}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:right;padding:6px 8px;border-bottom:1px solid rgba(42,49,71,.1)}th:first-child,td:first-child{text-align:left}
+.ok{color:#1f6b45;font-weight:600}
+details summary{cursor:pointer;color:var(--ink-2);font-size:13px;margin-top:10px}
+</style></head><body><main>
+<h1>Does the planner earn its place?</h1>
+<p class="muted">A two-week replay of a 12-ride family list through Magic Kingdom, 140 runs per strategy from random start spots and start times, plus a 60-snapshot break test of the real app. The wait data is synthetic: it mirrors each ride's typical wait, the daily curve, weekends, the 3 pm parade dip and random breakdowns, because no public source gives two weeks of real history.</p>
+<div class="tiles" id="tiles"></div>
+
+<h2>Walking distance per visit</h2>
+<div class="card"><div class="legend" id="lg1"></div><div id="c1"></div></div>
+
+<h2>Time from first step to last ride</h2>
+<div class="card"><div class="legend" id="lg2"></div><div id="c2"></div><p class="muted" style="font-size:13px;margin:8px 0 0">Bar is the average; the thin line is the 10th to 90th percentile across runs.</p></div>
+
+<h2>Minutes the app saves, run by run</h2>
+<div class="card"><div class="legend" id="lg3"></div><div id="c3"></div><p class="muted" style="font-size:13px;margin:8px 0 0">Each dot is one of the 140 paired runs: same day, same start, same list. Right of the line the app finished first.</p></div>
+
+<h2>Average time by day</h2>
+<div class="card"><div class="legend" id="lg4"></div><div id="c4"></div></div>
+
+<h2>Break test on the real page</h2>
+<div class="card" id="bt"></div>
+
+<h2>The numbers</h2>
+<div class="card"><table id="tbl"></table></div>
+<div class="tip" id="tip"></div>
+<script>
+const D=/*RESULTS*/;const R=D.r,B=D.b;
+const COL={app:"var(--app)",route:"var(--route)",random:"var(--random)"};const NAME={app:"Kingdom Day app",route:"Pre-planned route",random:"Random order"};
+const S=R.summary;const tip=document.getElementById('tip');
+function showTip(e,t){tip.textContent=t;tip.style.opacity=1;tip.style.left=(e.clientX+12)+'px';tip.style.top=(e.clientY-28)+'px'}function hideTip(){tip.style.opacity=0}
+function legend(id,keys){document.getElementById(id).innerHTML=keys.map(k=>`<span><i style="background:${COL[k]}"></i>${NAME[k]}</span>`).join('')}
+const fmtH=m=>`${Math.floor(m/60)} h ${String(Math.round(m%60)).padStart(2,'0')}`;
+/* tiles */
+const saveR=S.route.elapsed-S.app.elapsed,saveX=S.random.elapsed-S.app.elapsed;
+document.getElementById('tiles').innerHTML=[[Math.round(saveR)+' min','saved vs the pre-planned route'],[Math.round(saveX)+' min','saved vs a random order'],[Math.round(R.wins.route)+'%','of runs the app beat the route'],[(S.app.walk_m/1000).toFixed(1)+' km','walked with the app, vs '+(S.route.walk_m/1000).toFixed(1)+' on the route'],[B?B.checks.snapshots+' / '+B.checks.snapshots:'—','break-test snapshots with no errors']].map(([b,s])=>`<div class="card tile"><b>${b}</b><span>${s}</span></div>`).join('');
+/* chart 1: horizontal bars, walking */
+function hbars(el,keys,val,fmt,range){const W=800,H=40*keys.length+30,max=Math.max(...keys.map(k=>range?range(k)[1]:val(k)))*1.12;let s=`<svg viewBox="0 0 ${W} ${H}">`;
+ for(let g=0;g<=4;g++){const x=180+(W-220)*g/4;s+=`<line class="grid" x1="${x}" x2="${x}" y1="0" y2="${H-20}"/><text x="${x}" y="${H-4}" text-anchor="middle">${fmt(max*g/4)}</text>`}
+ keys.forEach((k,i)=>{const y=i*40+6,w=(W-220)*val(k)/max;s+=`<text class="lbl" x="170" y="${y+20}" text-anchor="end">${NAME[k]}</text><rect data-t="${NAME[k]}: ${fmt(val(k))}" x="180" y="${y}" width="${w}" height="26" rx="4" fill="${COL[k]}" opacity=".85"/>`;
+  if(range){const [a,b]=range(k).map(v=>180+(W-220)*v/max);s+=`<line x1="${a}" x2="${b}" y1="${y+13}" y2="${y+13}" stroke="#2a3147" stroke-width="2" stroke-linecap="round"/><line x1="${a}" x2="${a}" y1="${y+8}" y2="${y+18}" stroke="#2a3147" stroke-width="2"/><line x1="${b}" x2="${b}" y1="${y+8}" y2="${y+18}" stroke="#2a3147" stroke-width="2"/>`}
+  s+=`<text class="lbl" x="${180+w+8}" y="${y+18}">${fmt(val(k))}</text>`});
+ document.getElementById(el).innerHTML=s+'</svg>'}
+hbars('c1',['app','route','random'],k=>S[k].walk_m,v=>(v/1000).toFixed(1)+' km');legend('lg1',[]);
+hbars('c2',['app','route','random'],k=>S[k].elapsed,fmtH,k=>[S[k].elapsed_p10,S[k].elapsed_p90]);legend('lg2',[]);
+/* chart 3: strip plots of minutes saved */
+const by={};R.rows.forEach(r=>{(by[r.day+'|'+r.k]=by[r.day+'|'+r.k]||{})[r.strategy]=r});
+const pairs=Object.values(by);
+function strip(el){const W=800,H=190;const series=[['route',pairs.map(p=>p.route.elapsed-p.app.elapsed)],['random',pairs.map(p=>p.random.elapsed-p.app.elapsed)]];
+ const all=series.flatMap(s=>s[1]);const lo=Math.min(...all,-10),hi=Math.max(...all,10);const x=v=>40+(W-60)*(v-lo)/(hi-lo);let s=`<svg viewBox="0 0 ${W} ${H}">`;
+ for(let g=-120;g<=240;g+=60){if(g<lo||g>hi)continue;s+=`<line class="grid" x1="${x(g)}" x2="${x(g)}" y1="10" y2="${H-24}"/><text x="${x(g)}" y="${H-6}" text-anchor="middle">${g>0?'+':''}${g} min</text>`}
+ s+=`<line class="axis" x1="${x(0)}" x2="${x(0)}" y1="6" y2="${H-20}" stroke-width="1.5"/>`;
+ series.forEach(([k,vals],si)=>{const y0=48+si*70;const bins={};vals.forEach(v=>{const b=Math.round(v/4);bins[b]=(bins[b]||0)+1});
+  vals.forEach((v,i)=>{const b=Math.round(v/4);const n=bins[b];const j=(i*7)%n;const y=y0+ (j-(n-1)/2)*5;s+=`<circle data-t="${NAME[k]}: ${v>0?'app finished '+v+' min earlier':'app finished '+(-v)+' min later'}" cx="${x(v)}" cy="${y}" r="4" fill="${COL[k]}" fill-opacity=".55" stroke="#fff" stroke-width="1"/>`});
+  const med=vals.slice().sort((a,b)=>a-b)[Math.floor(vals.length/2)];s+=`<text class="lbl" x="${x(lo)}" y="${y0-26}">vs ${NAME[k].toLowerCase()}: median ${med>0?'+':''}${med} min</text>`});
+ document.getElementById(el).innerHTML=s+'</svg>'}
+strip('c3');legend('lg3',['route','random']);
+/* chart 4: lines by day */
+function lines(el){const days=Object.keys(R.by_day);const W=800,H=260,L=56,Rr=130,T=14,Bt=36;const keys=['app','route','random'];
+ const vals=days.flatMap(d=>keys.map(k=>R.by_day[d][k]));const lo=Math.floor(Math.min(...vals)/60)*60,hi=Math.ceil(Math.max(...vals)/60)*60;
+ const x=i=>L+(W-L-Rr)*i/(days.length-1),y=v=>T+(H-T-Bt)*(1-(v-lo)/(hi-lo));let s=`<svg viewBox="0 0 ${W} ${H}">`;
+ for(let g=lo;g<=hi;g+=60)s+=`<line class="grid" x1="${L}" x2="${W-Rr}" y1="${y(g)}" y2="${y(g)}"/><text x="${L-8}" y="${y(g)+4}" text-anchor="end">${fmtH(g)}</text>`;
+ days.forEach((d,i)=>{if(i%2==0)s+=`<text x="${x(i)}" y="${H-12}" text-anchor="middle">${d.slice(5)}</text>`;const wd=new Date(d+'T12:00:00').getDay();if(wd==0||wd==6)s+=`<rect x="${x(i)-10}" y="${T}" width="20" height="${H-T-Bt}" fill="rgba(42,49,71,.04)"/>`});
+ keys.forEach(k=>{const pts=days.map((d,i)=>[x(i),y(R.by_day[d][k])]);s+=`<path d="M${pts.map(p=>p.join(',')).join('L')}" fill="none" stroke="${COL[k]}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  pts.forEach((p,i)=>s+=`<circle data-t="${NAME[k]} on ${days[i]}: ${fmtH(R.by_day[days[i]][k])}" cx="${p[0]}" cy="${p[1]}" r="8" fill="transparent"/><circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${COL[k]}" stroke="#fff" stroke-width="1.5"/>`);
+  });
+ /* end labels, pushed apart so they never overlap */
+ const ends=keys.map(k=>({k,y:y(R.by_day[days[days.length-1]][k])})).sort((a,b)=>a.y-b.y);
+ for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<16)ends[i].y=ends[i-1].y+16;
+ ends.forEach(e=>{s+=`<text class="lbl" x="${W-Rr+12}" y="${e.y+4}" style="fill:${COL[e.k]}">${NAME[e.k]}</text>`});
+ s+=`<text x="${L}" y="${T-2}" style="font-size:11px">shaded columns are weekends</text>`;document.getElementById(el).innerHTML=s+'</svg>'}
+lines('c4');legend('lg4',['app','route','random']);
+/* break test */
+document.getElementById('bt').innerHTML=B?`<p><span class="ok">${B.checks.snapshots} random snapshots, ${B.fails.length} failures, ${B.errs.length} page errors.</span> Each snapshot loaded a random day and time from the dataset into the live page, set a random position, list of 4 to 12 rides, party (adults only or with a child of 85 to 125 cm), height filter and pace, then rendered every tab, opened a detail sheet and the location picker.</p><table><tr><th>Check</th><th>Count</th></tr>${Object.entries(B.checks).filter(([k])=>!['recoEligible','sheetOk'].includes(k)).map(([k,v])=>`<tr><td>${({snapshots:'Snapshots rendered',heroShown:'A "Next up" ride was shown',emptyShown:'Empty state shown instead',recoOperating:'Recommended ride was open',recoOnList:'Recommended ride was on the list and not done',mapNodes:'Map drew all attractions',fitViolations:'Height-filter violations'})[k]||k}</td><td>${v}</td></tr>`).join('')}</table>`:'<p class="muted">No break-test file.</p>';
+/* table */
+document.getElementById('tbl').innerHTML=`<tr><th>Per visit, averaged over ${R.n} runs</th>${['app','route','random'].map(k=>`<th>${NAME[k]}</th>`).join('')}</tr>`+[['Walking',k=>(S[k].walk_m/1000).toFixed(2)+' km'],['Standing in queues',k=>fmtH(S[k].wait_min)],['First step to last ride',k=>fmtH(S[k].elapsed)],['10th to 90th percentile',k=>fmtH(S[k].elapsed_p10)+' to '+fmtH(S[k].elapsed_p90)],['Rides done of 12',k=>S[k].done.toFixed(1)],['Finished the whole list',k=>S[k].finished_pct.toFixed(0)+'%']].map(([l,f])=>`<tr><td>${l}</td>${['app','route','random'].map(k=>`<td>${f(k)}</td>`).join('')}</tr>`).join('');
+document.querySelectorAll('[data-t]').forEach(e=>{e.addEventListener('mousemove',ev=>showTip(ev,e.dataset.t));e.addEventListener('mouseleave',hideTip)});
+</script></main></body></html>

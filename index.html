@@ -388,6 +388,7 @@ function load(){try{const s=JSON.parse(localStorage.getItem("kd1"));return s?Obj
 function save(){try{localStorage.setItem("kd1",JSON.stringify(S))}catch(e){}}
 let LIVE={}, SCHED=null, lastFetch=0, fetching=false, fetchErr=null, gps=null, gpsWatch=null, selectedId=null, tab="now";
 const REFRESH=120;
+const WALK_WEIGHT=8;
 
 /* ---------- utils ---------- */
 const $=s=>document.querySelector(s);
@@ -456,7 +457,9 @@ function candidates(){
     if(short.length&&S.fitOnly)continue;
     const value=w===2?3:1.6;
     const deal=Math.min(2,Math.max(.5,(a.typ+5)/(wait+5)));
-    let score=value*deal/(wait+walk+a.dur+4);
+    /* a walking minute counts eight times a queue minute: the two-week replay in sim/ showed the
+       plain sum sent families criss-crossing the park for marginal wait savings */
+    let score=value*deal/(wait+WALK_WEIGHT*walk+a.dur+4);
     if(wait<=10)score*=1.25;
     if(short.length)score*=.6;
     const why=[];

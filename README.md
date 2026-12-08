@@ -51,3 +51,11 @@ address instead.
 Height minimums are the posted values as of late 2026: Barnstormer 89 cm, Tomorrowland
 Speedway 81 cm (137 cm to drive alone), Seven Dwarfs 97 cm, Big Thunder and Tiana's 102 cm,
 Space Mountain 112 cm, TRON 122 cm. If a child is within a centimetre, check the sign.
+
+## Replay test
+
+`sim/simulate.py` builds a synthetic two-week wait dataset (no public source offers real
+history), replays a 12-ride list through the app's scoring, a pre-planned clockwise route and
+a random order from 140 random starts, and `sim/build_report.py` turns the results into
+`sim/report.html`. The replay is why a walking minute counts eight times a queue minute in the
+scoring: the plain sum sent families criss-crossing the park for marginal wait savings.
