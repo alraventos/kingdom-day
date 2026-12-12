@@ -38,8 +38,9 @@ You can also just open `index.html` directly in a browser.
 
 - **Now**: the single best thing to do next, given where you stand, the live standby waits,
   the walk along the park's paths, held Lightning Lane windows, wanted shows, the nap and who
-  is tall enough. Ranked alternates below it, then today's shows and every Lightning Lane
-  return time open right now. Tap Done and it plans on from that ride.
+  is tall enough. Ranked alternates below it, then today's shows, then which Lightning Lane is worth booking
+  next: the open return times ranked by standby minutes saved at that time, weighted toward
+  your musts, leaving out windows you hold and rides you have done. Tap Done and it plans on from that ride.
 - **Rides**: every attraction by land with a wait coin, posted minimum heights in cm and
   Lightning Lane status. Three one-tap lists (Princess day, Pirates & space, Big kid thrills),
   filters for your list, what is open and what fits everyone. Tap the circle once for want, twice for must; tap the name for
@@ -78,7 +79,7 @@ Space Mountain 112 cm, TRON 122 cm. If a child is within a centimetre, check the
 
 ## One-tap lists
 
-Three chips at the top of Rides add a whole day's picks at once; tap again to take them off, and a pick that another active list still wants stays.
+Three chips at the top of Rides add a whole day's picks at once. Only one list is on at a time: choosing another swaps it in, and tapping the active one again clears it. Picks you added by hand stay.
 
 - **Princess day (little one)**: Cinderella and Tiana, Belle, Ariel, the visiting princesses, Peter Pan, Small World, the carrousel, Dumbo, Pooh, Little Mermaid, Magic Carpets, the PeopleMover, the parade, the castle show and the fireworks. Turns on "only rides everyone can ride".
 - **Pirates & space (little one)**: Pirates of the Caribbean, Buzz Lightyear, the Jungle Cruise, A Pirate's Adventure, the treehouse, Magic Carpets, Dumbo, the Barnstormer, the Speedway, Astro Orbiter, the PeopleMover, Monsters Inc., Meet Mickey, the parade and the fireworks. Also turns on "only rides everyone can ride".

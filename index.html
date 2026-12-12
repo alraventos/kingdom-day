@@ -156,7 +156,7 @@ p{margin:0}
 .land-h span{font-size:12px;color:var(--ink-2)}
 .row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 14px;border-radius:18px;width:100%;text-align:left}
 .row.done{opacity:.55}
-.row .n{font-weight:600;font-size:15px;line-height:1.25}
+.row .n{font-weight:600;font-size:15px;line-height:1.25}.row.best{box-shadow:0 0 0 2px var(--act-deep) inset,0 10px 30px -18px rgba(42,49,71,.5)}
 .row .n s{color:var(--ink-3)}
 .row .m{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
 .row .m .pill{padding:3px 8px;font-size:11px}
@@ -310,7 +310,7 @@ nav button{position:relative}
     <div class="alts" id="alts"></div>
     <h2 id="showsH">Today's shows</h2>
     <div class="strip" id="shows"></div>
-    <h2>Lightning Lane right now</h2>
+    <h2>Lightning Lane: worth booking next</h2>
     <div class="rows" id="llnow"></div>
   </section>
 
@@ -694,9 +694,19 @@ function renderNow(){
   /* shows */
   const sh=upcomingShows();const sEl=$("#shows");$("#showsH").style.display=sh.length?"":"none";
   sEl.innerHTML=sh.slice(0,12).map(s=>`<button class="glass show ${s.mins<=45?"soon":""}" data-open="${s.id}"><b>${s.want?"★ ":""}${esc(s.name)}</b><div class="when">${fmtT(s.start)}</div><div class="in">${s.mins<=0?"starting now":s.mins<60?"in "+s.mins+" min":"in "+Math.floor(s.mins/60)+" h "+(s.mins%60)+" min"}${s.walk?" · "+s.walk+" min walk":""}</div></button>`).join("");
-  /* LL */
-  const lls=Object.values(ATT).map(a=>({a,ll:llOf(a.id)})).filter(x=>x.ll&&x.ll.state==="AVAILABLE"&&statusOf(x.a.id)==="OPERATING").sort((x,y)=>new Date(x.ll.start||0)-new Date(y.ll.start||0));
-  $("#llnow").innerHTML=lls.length?lls.slice(0,8).map(({a,ll})=>`<button class="glass row" data-open="${a.id}"><span><span class="n">${esc(a.name)}</span><span class="m"><span class="pill ll">${ll.paid?"Single pass "+(ll.price||""):"Multi pass"}</span>${S.wants[a.id]?`<span class="pill ghost">on your list</span>`:""}${ll.start&&inNap(isoToParkMins(ll.start))?`<span class="pill long">in the nap</span>`:""}</span></span><span class="right"><span class="wait-big ${waitClass(waitOf(a.id))}">${ll.start?fmtT(ll.start):"now"}</span><span class="ago">standby ${waitOf(a.id)>=0?waitOf(a.id)+" min":"open"}</span></span></button>`).join(""):`<p class="small muted" style="padding:4px 6px">No Lightning Lane return times are posted right now.</p>`;
+  /* LL: which window is worth booking next */
+  const nowM=parkMinutesNow(),crowd=(S.plan&&S.plan.crowd)||1,close=parkOpenMins().close;
+  const lls=Object.values(ATT).map(a=>({a,ll:llOf(a.id)})).filter(x=>x.ll&&x.ll.state==="AVAILABLE"&&statusOf(x.a.id)==="OPERATING"&&!S.done[x.a.id]&&!heldLL(x.a.id)).map(x=>{
+    const a=x.a,ret=x.ll.start?isoToParkMins(x.ll.start):nowM,sb=waitOf(a.id),atRet=expWait(a,ret,crowd,nowM);
+    const est=sb!=null&&sb>=0?(ret-nowM<45?sb:Math.round((sb+atRet)/2)):Math.round(atRet);
+    const saving=Math.max(0,est-LL_WAIT),want=S.wants[a.id]||0,nap=inNap(ret),late=ret+a.dur+LL_WAIT>close;
+    const short=tooShort(a).length&&S.fitOnly;
+    let score=saving*(want===2?1.6:want===1?1.3:0.7);if(x.ll.paid)score*=0.5;if(nap||late||short)score*=0.1;
+    return {...x,ret,est,saving,want,nap,late,short,score}}).sort((x,y)=>y.score-x.score);
+  const good=lls.filter(x=>x.saving>=10&&!x.nap&&!x.late&&!x.short);
+  $("#llnow").innerHTML=lls.length?(good.length?"":`<p class="small muted" style="padding:0 6px 6px">Nothing posted saves much over standby right now. Keep the standby line and check back.</p>`)+lls.slice(0,7).map(({a,ll,ret,est,saving,want,nap,late,short},i)=>{
+    const best=good.length&&good[0].a.id===a.id;
+    return `<button class="glass row ${best?"best":""}" data-open="${a.id}"><span><span class="n">${esc(a.name)}</span><span class="m">${best?`<span class="pill must">Book this</span>`:""}<span class="pill ll">${ll.paid?"Single pass "+(ll.price||""):"Multi pass"}</span>${want===2?`<span class="pill ghost">must</span>`:want?`<span class="pill ghost">on your list</span>`:""}${nap?`<span class="pill long">in the nap</span>`:late?`<span class="pill long">too close to closing</span>`:short?`<span class="pill long">someone too short</span>`:""}</span></span><span class="right"><span class="wait-big ${saving>=30?"long":saving>=15?"mid":"short"}">${fmtT(ll.start)}</span><span class="ago">${saving>=5?"saves ~"+saving+" min":"little saving"} · standby ${est}</span></span></button>`}).join("")+`<p class="tiny muted" style="margin:8px 6px 0">Ranked by standby minutes saved at the return time, weighted toward your musts. Windows you already hold and rides you have done are left out.</p>`:`<p class="small muted" style="padding:4px 6px">No Lightning Lane return times are posted right now.</p>`;
 }
 function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
 
@@ -721,9 +731,9 @@ const PRESETS=[{key:"princess",label:"\u2726 Princess day (little one)",fitOnly:
   toast:"Mine Train, Space Mountain, TRON and 11 more added. Tap again to take them off."}];
 function presetOn(p){return Object.keys(p.wants).every(id=>S.wants[id]>0)}
 function applyPreset(key){const p=PRESETS.find(x=>x.key===key);if(!p)return;
-  if(presetOn(p)){const keep=new Set();PRESETS.forEach(q=>{if(q!==p&&presetOn(q))Object.keys(q.wants).forEach(id=>keep.add(id))});
-    for(const id in p.wants){if(keep.has(id))continue;delete S.wants[id];delete S.done[id];delete S.ll[id]}toast("List cleared")}
-  else{for(const id in p.wants)if(!(S.wants[id]>0))S.wants[id]=p.wants[id];if(p.fitOnly)S.fitOnly=true;S.filter="want";toast(p.toast)}
+  if(presetOn(p)){for(const id in p.wants){delete S.wants[id];delete S.ll[id]}toast("List cleared")}
+  else{let swapped=null;PRESETS.forEach(q=>{if(q!==p&&presetOn(q)){swapped=q;for(const id in q.wants)if(!p.wants[id]){delete S.wants[id];delete S.ll[id]}}});
+    for(const id in p.wants)if(!(S.wants[id]>0))S.wants[id]=p.wants[id];if(p.fitOnly)S.fitOnly=true;S.filter="want";toast(swapped?p.toast.replace(" Tap again to take them off."," The other list is off."):p.toast)}
   save();render()}
 const FILTERS=[["all","Everything"],["want","My list"],["open","Open now"],["fits","Fits everyone"],["thrill","Thrills"],["calm","Calm & shows"],["meet","Characters"]];
 function renderRides(){
