@@ -46,8 +46,10 @@ You can also just open `index.html` directly in a browser.
   details, to mark it done or to type a Lightning Lane window.
 - **Plan**: a timed day built from your picks, with the Multi Pass bookings to make and when
   to rebook. See the Plan tab section below.
-- **Map**: the lands, the paths and the castle hub, dots coloured by wait, your top picks
-  numbered and a dashed line along the way to the next one. Tap a dot to open it or to say
+- **Map**: drawn from the real layout: Main Street and its shops up to the hub and the castle,
+  the Rivers of America around Tom Sawyer Island, the railroad through its three stations, the
+  mountains, TRON, the Speedway and Dumbo as small landmarks. Dots coloured by wait, your top
+  picks numbered and a dashed line along the paths to the next one. Tap a dot to open it or to say
   you are standing there.
 - **Us**: party names and heights, the "only rides everyone fits" switch, walking pace, the
   nap window, notes, a leaving-the-hotel checklist and practical tips.
@@ -63,6 +65,10 @@ http on your Wi-Fi the phone will refuse it, so use "Tap to change where you are
 land, or tap a dot on the map and choose "I'm here". If you want real GPS on the phone,
 drop `index.html` on any free static host (Netlify Drop, GitHub Pages) and open that
 address instead.
+
+### Splitting up
+
+The app only knows the phone it runs on; it has no server, so it cannot show where the rest of the family is. For that, share locations with each other once in Apple's Find My (People tab, Share My Location) and it keeps working while the phones are locked, which a web app cannot do. On an iPhone the Map tab shows an "Open Find My" button that jumps straight to it.
 
 ## Data notes
 

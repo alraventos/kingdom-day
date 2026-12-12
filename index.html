@@ -209,9 +209,12 @@ p{margin:0}
 .map{width:100%;height:auto;display:block;touch-action:manipulation}
 .map text{font-family:Figtree;fill:var(--ink-2);font-size:10px;font-weight:600;pointer-events:none}
 .map .land-l{font-family:Fraunces,serif;font-weight:500;font-size:11px;fill:var(--ink-2);letter-spacing:.01em;paint-order:stroke;stroke:rgba(255,255,255,.85);stroke-width:3px}
-.map .land{stroke-width:20;stroke-linejoin:round;opacity:.9}.map .water{stroke-width:8;stroke-linejoin:round}.map .river{fill:#d3e3f7;stroke:#d3e3f7;stroke-width:9;stroke-linejoin:round}.map .island{stroke-width:5;stroke-linejoin:round}
-.map .path{fill:none;stroke:rgba(255,255,255,.95);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}.map .main-st{stroke-width:7}.map .hub{fill:rgba(255,255,255,.95)}.map .station{fill:#fff;stroke:#b8bccb;stroke-width:1}
-.map .rail{fill:none;stroke:#aab0c4;stroke-width:1.4;stroke-dasharray:3 3;stroke-linejoin:round}.map .moat{fill:#c9dcf5}.map .castle{fill:#fff;stroke:#7c84a6;stroke-width:1;stroke-linejoin:round}
+.map .ground{stroke-width:18;stroke-linejoin:round}.map .land{stroke-width:14;stroke-linejoin:round;opacity:.92}.map .water{stroke-width:8;stroke-linejoin:round}.map .river{fill:none;stroke:#cfe0f5;stroke-width:9;stroke-linejoin:round;stroke-linecap:round}.map .island{stroke-width:4;stroke-linejoin:round}.map .tree{fill:#b5d6b8;opacity:.9}
+.map .path{fill:none;stroke:rgba(255,255,255,.95);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}.map .main-st{stroke-width:8}.map .hub{fill:rgba(255,255,255,.95)}.map .hubring{fill:none;stroke:rgba(255,255,255,.9);stroke-width:2}.map .dock{fill:none;stroke:#b8bccb;stroke-width:2}
+.map .bldg{fill:#fff;stroke:#cfd3df;stroke-width:.6;opacity:.95}.map .glyph{fill:#fff;stroke:#9aa0b8;stroke-width:.9;stroke-linejoin:round}.map .glyph-l{fill:none;stroke:#9aa0b8;stroke-width:.9;stroke-linecap:round}
+.map .rock{fill:#e6cdaa;stroke:#cfae82;stroke-width:.8;stroke-linejoin:round}.map .rock.soft{fill:#eadbd3;stroke:#cdb3a8}.map .hill{fill:#cfe2c4;stroke:#a9c79c;stroke-width:.8}.map .boat{fill:#fff;stroke:#9aa0b8;stroke-width:.8}
+.map .track{fill:none;stroke:#aab0c4;stroke-width:2.4}.map .track2{fill:none;stroke:#fff;stroke-width:1;stroke-dasharray:2 2}
+.map .rail{fill:none;stroke:#9ea4b8;stroke-width:2.2;stroke-linejoin:round}.map .rail2{fill:none;stroke:#fff;stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round}.map .moat{fill:#c9dcf5}.map .castle{fill:#fff;stroke:#7c84a6;stroke-width:1;stroke-linejoin:round}.map .compass text{fill:var(--ink-3);font-size:9px}
 .map .node{cursor:pointer}
 .map .node circle.c{stroke:#fff;stroke-width:1.5}
 .map .node.sel circle.c{stroke:var(--ink);stroke-width:2.5}
@@ -326,6 +329,7 @@ nav button{position:relative}
     <div class="glass mapwrap"><svg class="map" id="map" viewBox="0 0 360 300" role="img" aria-label="Map of Magic Kingdom attractions"></svg></div>
     <div class="legend"><span><i style="background:var(--short)"></i>under 20 min</span><span><i style="background:var(--mid)"></i>20 to 45</span><span><i style="background:var(--long)"></i>over 45</span><span><i style="background:var(--off)"></i>closed</span><span><i style="background:var(--act-deep)"></i>you</span><span><i class="ln"></i>way to your next pick</span></div>
     <p class="tiny muted" style="margin:10px 6px 0">Numbers are your top picks right now, in order. The line follows the park's paths through the castle hub. Tap a dot for details, or to say you're standing there.</p>
+    <div class="glass toggle" id="findmy" style="margin-top:14px" hidden><div class="l"><b>Splitting up?</b><span>This map only knows this phone. Share locations with each other in Find My once, and it keeps working with the phones locked.</span></div><a class="btn primary" href="findmy://" style="flex:none;text-decoration:none">Open Find My</a></div>
   </section>
 
   <!-- US -->
@@ -754,7 +758,7 @@ function ago(iso){const m=Math.round((nowMs()-new Date(iso))/60000);return m<1?"
 
 /* map */
 const BB={latMin:28.4158,latMax:28.4222,lonMin:-81.5858,lonMax:-81.5772};
-const LABEL_OFF={main:[52,-4],adv:[-6,38],front:[4,-36],lib:[2,-38],fant:[-30,-56],circus:[-4,-42],tomo:[0,48]};
+const LABEL_OFF={main:[56,16],adv:[-6,36],front:[-8,26],lib:[2,-44],fant:[-30,-56],circus:[-4,-42],tomo:[0,48]};
 function proj(p){const x=(p.lon-BB.lonMin)/(BB.lonMax-BB.lonMin)*340+10;const y=(BB.latMax-p.lat)/(BB.latMax-BB.latMin)*280+10;return[x,y]}
 /* the park is a hub and spokes: a route between lands goes through the castle hub unless they touch. Vibe-coded by ALR. */
 const HUB={lat:28.4186,lon:-81.5812};
@@ -774,38 +778,78 @@ function routeSvg(from,to,cls,label){
   return `<path class="route ${cls}" d="${d}" marker-end="url(#arrow)"/>`+(label?`<text class="route-l" x="${mx}" y="${my-6}" text-anchor="middle">${esc(label)}</text>`:"");
 }
 let MAPBASE=null;
+const TREES=[[28.41769,-81.58464,2.4],[28.41754,-81.58371,2.0],[28.41753,-81.58378,1.6],[28.41776,-81.58483,1.7],[28.41775,-81.58302,1.7],[28.41763,-81.58349,2.7],[28.41785,-81.58405,2.8],[28.41831,-81.58268,1.9],[28.41834,-81.58313,2.0],[28.41854,-81.58309,2.3],[28.41816,-81.5848,2.3],[28.41793,-81.58505,1.8],[28.41817,-81.58476,2.0],[28.4207,-81.58534,2.0],[28.42095,-81.58514,1.9],[28.42069,-81.58528,2.7],[28.42088,-81.58547,2.8],[28.42014,-81.58537,2.5],[28.42109,-81.58201,1.6],[28.4214,-81.58168,2.3],[28.42153,-81.58222,2.4],[28.42154,-81.57887,2.1],[28.42164,-81.57829,2.2],[28.42157,-81.5797,2.4],[28.41834,-81.5773,2.6],[28.41776,-81.57767,2.4],[28.41734,-81.57762,1.8],[28.41749,-81.57786,2.5],[28.41765,-81.58235,2.1],[28.41795,-81.58245,2.1],[28.41762,-81.58017,2.6],[28.41775,-81.58053,2.1],[28.41662,-81.58373,2.7],[28.41649,-81.58515,1.9],[28.41654,-81.58453,2.3],[28.41656,-81.58549,2.1],[28.41662,-81.57837,2.7],[28.41681,-81.57847,2.3],[28.41681,-81.57939,2.7],[28.42196,-81.5794,2.6],[28.42188,-81.58092,1.7],[28.42193,-81.582,1.7],[28.42184,-81.58168,2.0]];
 /* the park's real shape: Main Street up to the hub, castle and moat, spokes to each land, the river and island, the railroad loop. Vibe-coded by ALR. */
 function mapBase(){
   if(MAPBASE)return MAPBASE;
-  const P=(la,lo)=>proj({lat:la,lon:lo}).map(v=>v.toFixed(1)).join(",");
+  const pt=(la,lo)=>proj({lat:la,lon:lo});
+  const P=(la,lo)=>pt(la,lo).map(v=>v.toFixed(1)).join(",");
   const D=pts=>"M"+pts.map(p=>P(p[0],p[1])).join(" L");
   const poly=(pts,fill,cls)=>`<path class="${cls}" d="${D(pts)} Z" fill="${fill}" stroke="${fill}"/>`;
   const line=(pts,cls)=>`<path class="${cls}" d="${D(pts)}"/>`;
-  const W={fant:"#e7e3f8",circus:"#fbe7ee",tomo:"#dfe8fb",adv:"#e3f3e9",front:"#f7e9d9",lib:"#ece9e2",main:"#f3eef0"};
+  const at=(la,lo,inner,rot)=>{const[x,y]=pt(la,lo);return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})${rot?` rotate(${rot})`:""}">${inner}</g>`};
+  const W={fant:"#e5def6",circus:"#fbdfe6",tomo:"#d7e3f6",adv:"#d9ecd9",front:"#f1dfc4",lib:"#dde3e6",main:"#f4e8e4"};
   let s="";
-  s+=poly([[28.4155,-81.5862],[28.4155,-81.5768],[28.4160,-81.5768],[28.4162,-81.5792],[28.4161,-81.5806],[28.4161,-81.5818],[28.4162,-81.5834],[28.4160,-81.5862]],"#d3e3f7","water");
-  s+=poly([[28.4165,-81.5821],[28.4165,-81.5803],[28.4183,-81.5803],[28.4183,-81.5821]],W.main,"land");
-  s+=poly([[28.4176,-81.5825],[28.4176,-81.5852],[28.4190,-81.5852],[28.4190,-81.5827],[28.4184,-81.5823]],W.adv,"land");
-  s+=poly([[28.4189,-81.5833],[28.4188,-81.5858],[28.4206,-81.5858],[28.4206,-81.5841],[28.4198,-81.5835]],W.front,"land");
-  s+=poly([[28.4190,-81.5834],[28.4190,-81.5822],[28.4207,-81.5822],[28.4208,-81.5840]],W.lib,"land");
-  s+=poly([[28.4196,-81.5826],[28.4196,-81.5799],[28.4217,-81.5799],[28.4217,-81.5826]],W.fant,"land");
-  s+=poly([[28.4200,-81.5798],[28.4200,-81.5776],[28.4216,-81.5776],[28.4216,-81.5798]],W.circus,"land");
-  s+=poly([[28.4176,-81.5800],[28.4176,-81.5774],[28.4200,-81.5774],[28.4200,-81.5796],[28.4190,-81.5800]],W.tomo,"land");
-  s+=`<path class="river" d="${D([[28.4190,-81.5850],[28.4196,-81.5862],[28.4206,-81.5866],[28.4215,-81.5858],[28.4217,-81.5845],[28.4212,-81.5834],[28.4204,-81.5834],[28.4199,-81.5841],[28.4195,-81.5848]])} Z"/>`;
-  s+=poly([[28.4203,-81.5853],[28.4209,-81.5857],[28.4213,-81.5849],[28.4209,-81.5841],[28.4203,-81.5843]],"#d8ebd9","island");
-  s+=line([[28.4163,-81.5812],[28.4184,-81.5812]],"path main-st");
-  s+=line([[28.4186,-81.5812],[28.4184,-81.5834]],"path");
-  s+=line([[28.4186,-81.5812],[28.4197,-81.5828]],"path");
-  s+=line([[28.4186,-81.5812],[28.4192,-81.5805],[28.4201,-81.5806]],"path");
-  s+=line([[28.4186,-81.5812],[28.4192,-81.5819],[28.4201,-81.5818]],"path");
-  s+=line([[28.4186,-81.5812],[28.4186,-81.5790]],"path");
-  s+=line([[28.4184,-81.5834],[28.4192,-81.5848],[28.4199,-81.5834],[28.4203,-81.5818],[28.4203,-81.5806],[28.4206,-81.5790],[28.4194,-81.5790],[28.4186,-81.5790]],"path");
-  s+=line([[28.4201,-81.5806],[28.4200,-81.5794],[28.4194,-81.5790]],"path");
-  s+=line([[28.41654,-81.5812],[28.4165,-81.5840],[28.4178,-81.5859],[28.41969,-81.58508],[28.4211,-81.5866],[28.4220,-81.5845],[28.4221,-81.5790],[28.42093,-81.57837],[28.4196,-81.5772],[28.4174,-81.5772],[28.4165,-81.5790],[28.41654,-81.5812]],"rail");
-  const [hx,hy]=proj({lat:28.4186,lon:-81.5812});s+=`<circle class="hub" cx="${hx}" cy="${hy}" r="8"/>`;
-  const [sx,sy]=proj({lat:28.41654,lon:-81.5812});s+=`<rect class="station" x="${sx-7}" y="${sy-3}" width="14" height="6" rx="2"/>`;
-  const [cx,cy]=proj({lat:28.41945,lon:-81.58118});
-  s+=`<ellipse class="moat" cx="${cx}" cy="${cy+4}" rx="17" ry="10"/><path class="castle" d="M${cx-11},${cy+9} v-10 l2.5,-3.5 l2.5,3.5 v-4 l2.5,-3.5 l1.5,-7 l1.5,7 l2.5,3.5 v4 l2.5,-3.5 l2.5,3.5 v10 z"/>`;
+  /* ground, lagoon, lands */
+  s+=poly([[28.4160,-81.5800],[28.4162,-81.5780],[28.4172,-81.5766],[28.4190,-81.5764],[28.4205,-81.5768],[28.4220,-81.5784],[28.4223,-81.5812],[28.4219,-81.5842],[28.4208,-81.5860],[28.4186,-81.5864],[28.4170,-81.5856],[28.4162,-81.5836],[28.4160,-81.5822]],"#f5f2ef","ground");
+  s+=poly([[28.4154,-81.5866],[28.4154,-81.5764],[28.4159,-81.5764],[28.4161,-81.5782],[28.4160,-81.5798],[28.4161,-81.5812],[28.4160,-81.5826],[28.4161,-81.5844],[28.4159,-81.5866]],"#cfe0f5","water");
+  s+=poly([[28.4164,-81.5822],[28.4164,-81.5802],[28.4183,-81.5804],[28.4183,-81.5820]],W.main,"land");
+  s+=poly([[28.4176,-81.5823],[28.4175,-81.5853],[28.4188,-81.5853],[28.4188,-81.5838],[28.4190,-81.5826],[28.4184,-81.5822]],W.adv,"land");
+  s+=poly([[28.4188,-81.5838],[28.4188,-81.5856],[28.4206,-81.5856],[28.4212,-81.5846],[28.4213,-81.5832],[28.4204,-81.5832],[28.4194,-81.5836]],W.front,"land");
+  s+=poly([[28.4190,-81.5834],[28.4190,-81.5820],[28.4206,-81.5821],[28.4212,-81.5832],[28.4204,-81.5833],[28.4195,-81.5836]],W.lib,"land");
+  s+=poly([[28.4196,-81.5824],[28.4196,-81.5798],[28.4216,-81.5796],[28.4216,-81.5824]],W.fant,"land");
+  s+=poly([[28.4201,-81.5797],[28.4201,-81.5778],[28.4217,-81.5778],[28.4217,-81.5797]],W.circus,"land");
+  s+=poly([[28.4175,-81.5802],[28.4175,-81.5773],[28.4201,-81.5773],[28.4201,-81.5797],[28.4190,-81.5802]],W.tomo,"land");
+  /* Rivers of America around Tom Sawyer Island */
+  s+=`<path class="river" d="${D([[28.4194,-81.5837],[28.4196,-81.5842],[28.4202,-81.5844],[28.4209,-81.5843],[28.4213,-81.5838],[28.4212,-81.5831],[28.4206,-81.5829],[28.4199,-81.5831]])} Z"/>`;
+  s+=poly([[28.4199,-81.5836],[28.4203,-81.5840],[28.4209,-81.5839],[28.4210,-81.5834],[28.4204,-81.5833]],"#cfe6cf","island");
+  /* trees */
+  for(const [la,lo,r] of TREES){const[x,y]=pt(la,lo);s+=`<circle class="tree" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/>`}
+  /* walkways */
+  s+=line([[28.4166,-81.5812],[28.4184,-81.5812]],"path main-st");
+  const [tx,ty]=pt(28.4168,-81.5812);s+=`<circle class="hub" cx="${tx}" cy="${ty}" r="8"/><circle cx="${tx}" cy="${ty}" r="1.4" fill="#9aa0b8"/>`;
+  s+=line([[28.4186,-81.5812],[28.4184,-81.5826]],"path");
+  s+=line([[28.4186,-81.5812],[28.4193,-81.5824]],"path");
+  s+=line([[28.4186,-81.5812],[28.4186,-81.5796]],"path");
+  s+=line([[28.4186,-81.5812],[28.4190,-81.5806],[28.4199,-81.5804],[28.4204,-81.5806]],"path");
+  s+=line([[28.4186,-81.5812],[28.4190,-81.5818],[28.4199,-81.5820],[28.4204,-81.5818]],"path");
+  s+=line([[28.4184,-81.5826],[28.4182,-81.5835],[28.4181,-81.5845],[28.4185,-81.5851],[28.4190,-81.5848],[28.4190,-81.5840],[28.4193,-81.5834],[28.4198,-81.5829],[28.4203,-81.5827],[28.4204,-81.5818],[28.4204,-81.5806],[28.4204,-81.5800],[28.4203,-81.5792],[28.4207,-81.5786]],"path");
+  s+=line([[28.4193,-81.5824],[28.4198,-81.5829]],"path");
+  s+=line([[28.4190,-81.5848],[28.4196,-81.5850]],"path");
+  s+=line([[28.4204,-81.5810],[28.4210,-81.5808],[28.4211,-81.5800],[28.4204,-81.5800]],"path");
+  s+=line([[28.4203,-81.5792],[28.4196,-81.5790],[28.4186,-81.5796]],"path");
+  s+=line([[28.4186,-81.5796],[28.4182,-81.5790],[28.4183,-81.5781],[28.4190,-81.5779],[28.4196,-81.5786],[28.4196,-81.5790]],"path");
+  /* Main Street shops and Town Square */
+  for(let la=28.41705;la<28.4182;la+=0.00028){for(const lo of[-81.58165,-81.58075]){const[x,y]=pt(la,lo);s+=`<rect class="bldg" x="${(x-3.5).toFixed(1)}" y="${(y-2.5).toFixed(1)}" width="7" height="5" rx="1"/>`}}
+  s+=at(28.41673,-81.58075,'<rect class="bldg" x="-6" y="-4" width="12" height="8" rx="1.2"/>');
+  s+=at(28.41673,-81.58165,'<rect class="bldg" x="-6" y="-4" width="12" height="8" rx="1.2"/>');
+  /* railroad through its three stations */
+  const rail=[[28.41654,-81.5812],[28.4165,-81.5835],[28.4172,-81.5852],[28.4183,-81.5858],[28.41969,-81.58508],[28.4208,-81.5853],[28.4216,-81.5840],[28.4219,-81.5815],[28.4218,-81.5795],[28.42093,-81.57837],[28.4199,-81.5771],[28.4182,-81.5769],[28.4169,-81.5784],[28.4165,-81.5800],[28.41654,-81.5812]];
+  s+=line(rail,"rail")+line(rail,"rail2");
+  const station='<rect class="glyph" x="-6" y="-2.5" width="12" height="5" rx="1"/><path class="glyph" d="M-7,-2.5 L0,-6 L7,-2.5 Z"/>';
+  s+=at(28.41654,-81.5812,station)+at(28.41969,-81.58508,station)+at(28.42093,-81.57837,station);
+  /* lagoon: ferry dock and a boat */
+  s+=line([[28.4163,-81.5812],[28.4157,-81.5812]],"dock");
+  s+=at(28.4156,-81.5832,'<rect class="boat" x="-6" y="-2" width="12" height="4" rx="1.5"/><rect class="boat" x="-3" y="-5" width="6" height="3" rx=".5"/>');
+  s+=at(28.4208,-81.5830,'<rect class="boat" x="-5" y="-2" width="10" height="4" rx="1.5"/><rect class="boat" x="-2" y="-5" width="4" height="3" rx=".5"/>',-15);
+  /* landmarks */
+  s+=at(28.41996,-81.58464,'<path class="rock" d="M-12,7 L-7,-4 L-4,0 L0,-9 L3,-2 L6,-5 L12,7 Z"/>');
+  s+=at(28.41942,-81.58498,'<path class="hill" d="M-10,6 Q-4,-7 2,-2 Q6,-6 10,6 Z"/>');
+  s+=at(28.42037,-81.58031,'<path class="rock soft" d="M-10,6 L-5,-3 L-2,1 L2,-6 L5,0 L10,6 Z"/>');
+  s+=at(28.41883,-81.57820,'<circle class="glyph" r="10"/><path class="glyph-l" d="M0,-10 V10 M-10,0 H10 M-7,-7 L7,7 M7,-7 L-7,7"/>');
+  s+=at(28.41962,-81.57798,'<path class="glyph-l" d="M-13,6 Q0,-13 13,6" style="stroke-width:2.4"/><path class="glyph-l" d="M-9,4 Q0,-8 9,4"/>');
+  s+=at(28.41937,-81.57930,'<ellipse class="track" rx="13" ry="5.5"/><ellipse class="track2" rx="13" ry="5.5"/>',-20);
+  s+=at(28.42051,-81.57895,'<circle class="glyph" r="8"/><circle cx="5" r="1.6" fill="#f0b6c8"/><circle cx="-5" r="1.6" fill="#f0b6c8"/><circle cy="5" r="1.6" fill="#f0b6c8"/><circle cy="-5" r="1.6" fill="#f0b6c8"/>');
+  s+=at(28.42048,-81.58204,'<rect class="glyph" x="-10" y="-4" width="20" height="8" rx="1.5"/><path class="glyph" d="M-3,-4 L0,-11 L3,-4 Z"/>');
+  s+=at(28.42020,-81.58288,'<rect class="glyph" x="-6" y="-3" width="12" height="8" rx="1"/><path class="glyph" d="M-7,-3 L0,-8 L7,-3 Z"/>');
+  s+=at(28.41945,-81.58232,'<rect class="glyph" x="-6" y="-3" width="12" height="7" rx="1"/><path class="glyph" d="M-7,-3 L0,-7 L7,-3 Z"/>');
+  s+=at(28.42017,-81.58125,'<circle class="hub" r="7"/>');
+  /* castle and moat */
+  const [cx,cy]=pt(28.41945,-81.58118);
+  s+=`<ellipse class="moat" cx="${cx}" cy="${cy+5}" rx="22" ry="12"/><path class="castle" d="M${cx-15},${cy+10} v-12 l3,-4 l3,4 v-5 l3,-4 l2,-10 l2,10 l3,4 v5 l3,-4 l3,4 v12 z"/><path class="glyph-l" d="M${cx-9},${cy+10} v-6 M${cx+9},${cy+10} v-6 M${cx},${cy+10} v-8"/>`;
+  const [hx,hy]=pt(28.4186,-81.5812);s+=`<circle class="hubring" cx="${hx}" cy="${hy}" r="15"/><circle class="hub" cx="${hx}" cy="${hy}" r="9"/>`;
+  /* compass */
+  s+=`<g class="compass" transform="translate(20,26)"><path d="M0,-9 L3,3 L0,1 L-3,3 Z" fill="var(--ink-3)"/><text y="14" text-anchor="middle">N</text></g>`;
   return MAPBASE=s;
 }
 function renderMap(){
@@ -1059,6 +1103,7 @@ setInterval(()=>{if(tab==="now")renderNow()},60000);
 if(S.loc.mode==="gps")startGps();
 if(DEMO)demoInit();render();fetchAll();
 try{if(!localStorage.getItem(KEY+"-tour"))setTimeout(tourStart,600)}catch(e){}
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))$("#findmy").hidden=false;
 </script>
 </body>
 </html>
