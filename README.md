@@ -41,8 +41,8 @@ You can also just open `index.html` directly in a browser.
   is tall enough. Ranked alternates below it, then today's shows and every Lightning Lane
   return time open right now. Tap Done and it plans on from that ride.
 - **Rides**: every attraction by land with a wait coin, posted minimum heights in cm and
-  Lightning Lane status. One-tap lists such as Princess day, filters for your list, what is
-  open and what fits everyone. Tap the circle once for want, twice for must; tap the name for
+  Lightning Lane status. Three one-tap lists (Princess day, Pirates & space, Big kid thrills),
+  filters for your list, what is open and what fits everyone. Tap the circle once for want, twice for must; tap the name for
   details, to mark it done or to type a Lightning Lane window.
 - **Plan**: a timed day built from your picks, with the Multi Pass bookings to make and when
   to rebook. See the Plan tab section below.
@@ -69,6 +69,14 @@ address instead.
 Height minimums are the posted values as of late 2026: Barnstormer 89 cm, Tomorrowland
 Speedway 81 cm (137 cm to drive alone), Seven Dwarfs 97 cm, Big Thunder and Tiana's 102 cm,
 Space Mountain 112 cm, TRON 122 cm. If a child is within a centimetre, check the sign.
+
+## One-tap lists
+
+Three chips at the top of Rides add a whole day's picks at once; tap again to take them off, and a pick that another active list still wants stays.
+
+- **Princess day (little one)**: Cinderella and Tiana, Belle, Ariel, the visiting princesses, Peter Pan, Small World, the carrousel, Dumbo, Pooh, Little Mermaid, Magic Carpets, the PeopleMover, the parade, the castle show and the fireworks. Turns on "only rides everyone can ride".
+- **Pirates & space (little one)**: Pirates of the Caribbean, Buzz Lightyear, the Jungle Cruise, A Pirate's Adventure, the treehouse, Magic Carpets, Dumbo, the Barnstormer, the Speedway, Astro Orbiter, the PeopleMover, Monsters Inc., Meet Mickey, the parade and the fireworks. Also turns on "only rides everyone can ride".
+- **Big kid thrills (9+)**: Seven Dwarfs Mine Train, Space Mountain, TRON, Big Thunder, Tiana's Bayou Adventure, Haunted Mansion, Pirates, Buzz, the Jungle Cruise, the Speedway, Monsters Inc., Astro Orbiter, the Mad Tea Party and the fireworks. Heights still apply: TRON needs 122 cm, Space Mountain 112 cm, so the Us tab flags anyone too short.
 
 ## Lightning Lane and shows
 
